@@ -8,8 +8,9 @@
     "dev": "nodemon API/server.js",
     "optimize-images": "node API/scripts/optimizeMenuImages.js",
     "backup": "node API/scripts/backupDatabase.js",
-    "test:e2e": "node --test --test-concurrency=3",
-    "test:playwright": "playwright test -c test-cases-2"
+    "test:selenium": "node --test --test-concurrency=3",
+    "test:playwright": "playwright test -c tests/playwright",
+    "test": "npm run test:selenium && npm run test:playwright"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

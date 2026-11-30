@@ -3,7 +3,7 @@
 // step, same as the AVD plan called out things like real-device Wi-Fi access.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { buildDriver } = require('./support/driver');
 const { click, type, textOf, visible, By } = require('./support/elements');
 const ports = require('./support/ports');

@@ -11,10 +11,10 @@
 // and recorded in docs/HANDOVER.md, not re-proven on every run.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { buildDriver } = require('./support/driver');
 const { click, type, textOf, visible, waitText, By } = require('./support/elements');
-const db = require('./support/db');
+const db = require('../shared/db');
 const ports = require('./support/ports');
 
 let server;

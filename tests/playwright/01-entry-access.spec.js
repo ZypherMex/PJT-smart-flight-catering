@@ -1,6 +1,6 @@
 // Covers docs/TEST_PLAN.md "Entry & Access" (rows 1-5).
 const { test, expect } = require('@playwright/test');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { newPage, closePage } = require('./support/helpers');
 const ports = require('./support/ports');
 

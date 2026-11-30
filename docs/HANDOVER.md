@@ -284,7 +284,6 @@ Auth legend: **Public**, **Crew** (`Authorization: Bearer <crew token>`), **Owne
 | PATCH `/api/orders/:id/status` | Crew | `{status}` |
 | DELETE `/api/orders/:id` | Crew | Release the seat |
 | GET `/api/menu/:classType/:haulLength` | Public | Dining page menu (sections) |
-| GET `/api/dining-matrix` | Public | **Legacy**, no longer used by the frontend |
 | POST `/api/meal/recommend` | Public, 6/min/IP (`AI_RATE_LIMIT`) | `{seatNumber, haulType, conditions[], selectedMeals[]}`. 503 `ai_not_configured` if no key; 502 on AI failure |
 | GET `/api/features` | Public | `{aiSuggestions: boolean}` |
 | GET `/api/qr.svg`, `/api/qr.png?url=` | Public | Encodes an http(s) URL only. `&download=1` for attachment |
@@ -440,13 +439,13 @@ Environment-specific gotchas learned the hard way:
 
 ## 16. Testing status
 
-**A committed, repeatable test suite now exists**, at `tests/e2e/`. It uses Node's built-in test runner (`node:test`) and **Selenium WebDriver** driving real Chrome (via Selenium Manager — no pinned chromedriver version to go stale). Run it with:
+**A committed, repeatable test suite now exists**, at `tests/selenium/`. It uses Node's built-in test runner (`node:test`) and **Selenium WebDriver** driving real Chrome (via Selenium Manager — no pinned chromedriver version to go stale). Run it with:
 
 ```
-npm run test:e2e
+npm run test:selenium
 ```
 
-Each of the 9 files maps to one section of `docs/TEST_PLAN.md`, same row numbers, and each starts its own server on its own port against its own throwaway SQLite file (`tests/e2e/.tmp/`, via the `DATABASE_PATH` env var added to `API/db/connection.js` for this purpose), so a run never touches the real database or collides with another file:
+Each of the 9 files maps to one section of `docs/TEST_PLAN.md`, same row numbers, and each starts its own server on its own port against its own throwaway SQLite file (`tests/selenium/.tmp/`, via the `DATABASE_PATH` env var added to `API/db/connection.js` for this purpose), so a run never touches the real database or collides with another file:
 
 | File | Test Plan rows | What it drives |
 |---|---|---|
@@ -475,7 +474,7 @@ Before this suite existed, all verification was done with throwaway scripts (Pla
 
 What these covered: auth on every protected route, validation (400/403/404/409/422/429), health blocking, stock races, ownership tokens, realtime delivery and privacy, migrations idempotent on restart, exports contents, QR decoding, contrast, responsive layouts at 340-1920 px, load.
 
-**Debugging notes worth keeping**, found building the Selenium suite: (1) a native `window.confirm()` blocks all further WebDriver commands until `driver.switchTo().alert().accept()` is called; (2) `localStorage.clear()` called right after `driver.get()` on a page that auto-restores state from storage (the order page) can lose the race — the page's own restore logic runs first and can write the value straight back, so clear it on a *different* page first, then navigate; (3) reading a found element's text a moment after finding it can throw `StaleElementReferenceError` if the app re-rendered in between — on a live-updating page this is a missed poll, not a failure, so the shared `waitText`/`waitCount` helpers in `tests/e2e/support/elements.js` retry on it instead of failing.
+**Debugging notes worth keeping**, found building the Selenium suite: (1) a native `window.confirm()` blocks all further WebDriver commands until `driver.switchTo().alert().accept()` is called; (2) `localStorage.clear()` called right after `driver.get()` on a page that auto-restores state from storage (the order page) can lose the race — the page's own restore logic runs first and can write the value straight back, so clear it on a *different* page first, then navigate; (3) reading a found element's text a moment after finding it can throw `StaleElementReferenceError` if the app re-rendered in between — on a live-updating page this is a missed poll, not a failure, so the shared `waitText`/`waitCount` helpers in `tests/selenium/support/elements.js` retry on it instead of failing.
 
 **Still a gap:** no load/performance test is part of this committed suite — the 300-passenger run above was a one-off script. Worth adding under a `tests/load/` directory if load testing needs to be repeatable rather than re-written each time.
 
@@ -517,7 +516,7 @@ Verdict: ready for a **supervised demo or pilot on an isolated network**; not re
 | TD-01 | No "flight" concept: orders aren't tied to a flight; reports are all-time; resetting for a new flight means releasing orders one by one | High | M | Add `flights` table, `flight_id` on orders, "end flight" archive, flight-level haul |
 | TD-02 | **Flight length is chosen by the passenger**, so someone could order from a long-haul menu on a short flight | High | S-M | Make haul/time a crew-set flight property; ignore client value |
 | TD-03 | `seat_preferences` has 13 dead boolean columns and duplicate state with `seat_conditions` (dual-write on each order) | Medium | M | Drop unused columns via a rebuild migration; single source |
-| TD-04 | Legacy pieces still present: `diningMatrix.js` + `/api/dining-matrix`, `menu_items`-based Dining page, `meal_choice` fields, `getFlatMenu`, randomize tool | Low | S | Remove or move behind a "demo tools" flag |
+| TD-04 | Legacy pieces still present: `menu_items`-based Dining page, `meal_choice` fields, `getFlatMenu`, randomize tool (itself still backed by `diningMatrix.js`, which is kept for that reason). The unused `/api/dining-matrix` route and its controller were removed in the project-structure tidy-up | Low | S | Remove or move the rest behind a "demo tools" flag |
 | TD-05 | No automated tests | High | M | See section 16 |
 | TD-06 | Shared passkey, no roles, no audit trail (who changed which status/meal) | High | M-L | Users table, roles, audit log |
 | TD-07 | Crew tokens in memory | Medium | S | Persist sessions or sign tokens (JWT with rotation) |

@@ -4,7 +4,6 @@ const compression = require('compression');
 
 const seatRoutes = require('./routes/seatRoutes');
 const preferenceRoutes = require('./routes/preferenceRoutes');
-const diningRoutes = require('./routes/diningRoutes');
 const aircraftRoutes = require('./routes/aircraftRoutes');
 const menuRoutes = require('./routes/menuRoutes');
 const recommendationRoutes = require('./routes/recommendationRoutes');
@@ -36,7 +35,6 @@ app.use('/api', qrRoutes);
 app.use('/api', featureRoutes);
 app.use('/api', seatRoutes);
 app.use('/api', preferenceRoutes);
-app.use('/api', diningRoutes);
 app.use('/api', aircraftRoutes);
 app.use('/api', menuRoutes);
 app.use('/api', recommendationRoutes);

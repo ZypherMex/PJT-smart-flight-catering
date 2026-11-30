@@ -2,10 +2,10 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { buildDriver } = require('./support/driver');
 const { click, type, textOf, visible, waitCount, waitText, waitAnyText, By, until } = require('./support/elements');
-const db = require('./support/db');
+const db = require('../shared/db');
 const ports = require('./support/ports');
 
 let server;
@@ -59,7 +59,7 @@ test('row 25: a new meal can be added with a photo', async () => {
   await driver.findElement(By.css('select[name="haulLength"]')).sendKeys('Long haul');
   await driver.findElement(By.css('select[name="category"]')).sendKeys('Dinner');
 
-  const photoPath = path.join(__dirname, 'fixtures', 'sample-dish.png');
+  const photoPath = path.join(__dirname, '..', 'fixtures', 'sample-dish.png');
   await driver.findElement(By.css('#photoInput')).sendKeys(photoPath);
   await visible(driver, '#photoPreview img');
 
@@ -81,7 +81,7 @@ test('row 26: uploading a non-image file as a photo is reported, not silently ac
   await click(driver, '[data-action="edit"]');
   await visible(driver, '#mealForm');
 
-  const textFile = path.join(__dirname, 'fixtures', 'not-an-image.txt');
+  const textFile = path.join(__dirname, '..', 'fixtures', 'not-an-image.txt');
   await driver.findElement(By.css('#photoInput')).sendKeys(textFile);
   await click(driver, '#saveMealBtn');
   await driver.wait(async () => !(await driver.findElements(By.css('#mealForm'))).length, 6000);

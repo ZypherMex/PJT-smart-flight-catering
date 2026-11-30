@@ -1,7 +1,7 @@
 // Covers docs/TEST_PLAN.md "Entry & Access" (rows 1-5).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { buildDriver } = require('./support/driver');
 const { click, type, visible, textOf, isPresent } = require('./support/elements');
 const ports = require('./support/ports');

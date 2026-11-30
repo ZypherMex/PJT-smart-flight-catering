@@ -1,10 +1,10 @@
 // Covers docs/TEST_PLAN.md "Reports & Export" (rows 30-33).
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { buildDriver } = require('./support/driver');
 const { click, type, visible, textOf, waitText, selectByValue, By } = require('./support/elements');
-const db = require('./support/db');
+const db = require('../shared/db');
 const ports = require('./support/ports');
 
 let server;

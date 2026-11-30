@@ -3,9 +3,9 @@
 // result is deterministic whether or not this machine has a key). Row 35 runs
 // against a second server with the AI settings genuinely blanked out.
 const { test, expect } = require('@playwright/test');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { newPage, closePage, enterSeat } = require('./support/helpers');
-const db = require('./support/db');
+const db = require('../shared/db');
 const ports = require('./support/ports');
 
 test.describe.configure({ mode: 'serial' });

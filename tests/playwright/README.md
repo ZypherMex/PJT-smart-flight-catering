@@ -1,6 +1,6 @@
 # Test cases 2: Playwright suite
 
-The same 40 test cases as `docs/TEST_PLAN.md` and the Selenium suite in `tests/e2e/`, written with [Playwright](https://playwright.dev). One spec file per section, same row numbers. Each file starts its own copy of the server on its own port (42xx) with its own throwaway database, so it never touches the real `DATABASE/` and can run next to the Selenium suite.
+The same 40 test cases as `docs/TEST_PLAN.md` and the Selenium suite in `tests/selenium/`, written with [Playwright](https://playwright.dev). One spec file per section, same row numbers. Each file starts its own copy of the server on its own port (42xx) with its own throwaway database, so it never touches the real `DATABASE/` and can run next to the Selenium suite.
 
 ## Run it
 
@@ -11,8 +11,8 @@ npm run test:playwright
 One file, or one test by name:
 
 ```
-npx playwright test -c test-cases-2 05-admin
-npx playwright test -c test-cases-2 -g "row 22"
+npx playwright test -c tests/playwright 05-admin
+npx playwright test -c tests/playwright -g "row 22"
 ```
 
 Watch the browser: `HEADLESS=false npm run test:playwright`.
@@ -39,7 +39,7 @@ Last run: 37 passed, 1 skipped (row 37, a real phone scanning the QR code), 0 fa
 
 ## How it differs from the Selenium suite
 
-| | Selenium (`tests/e2e`) | Playwright (here) |
+| | Selenium (`tests/selenium`) | Playwright (here) |
 |---|---|---|
 | Waiting | Hand-written wait helpers | Automatic; `expect(...)` retries until it passes |
 | Stale elements | Helpers retry | Not an issue (locators re-find the element) |

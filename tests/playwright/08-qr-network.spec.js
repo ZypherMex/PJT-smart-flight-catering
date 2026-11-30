@@ -1,7 +1,7 @@
 // Covers docs/TEST_PLAN.md "QR & Network" (rows 36-38). Row 37 (scanning with a
 // real phone camera) cannot be automated, so it is recorded as skipped.
 const { test, expect } = require('@playwright/test');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { newPage, closePage, crewLogin } = require('./support/helpers');
 const ports = require('./support/ports');
 

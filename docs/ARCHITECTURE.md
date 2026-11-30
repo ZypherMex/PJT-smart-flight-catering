@@ -1,6 +1,6 @@
 # Smart Flight Catering: Infrastructure and Architecture
 
-This is the technical reference for how the system is built, how its parts talk to each other, and how it is run. It describes the project as it stands at commit `22569ca` on branch `mainrepofrfr`.
+This is the technical reference for how the system is built, how its parts talk to each other, and how it is run. It describes the project as it stands after the project-structure tidy-up on branch `mainrepofrfr`.
 
 For related documents:
 
@@ -10,7 +10,8 @@ For related documents:
 | [`docs/PROJECT_SUMMARY.md`](PROJECT_SUMMARY.md) | The story of the project from first commit to now |
 | [`docs/HANDOVER.md`](HANDOVER.md) | Full engineering handover: security audit, technical debt, roadmap, assumptions |
 | [`docs/TEST_PLAN.md`](TEST_PLAN.md) | The 40 manual/automated test cases |
-| [`tests/e2e/README.md`](../tests/e2e/README.md) | How the Selenium suite works |
+| [`tests/selenium/README.md`](../tests/selenium/README.md) | How the Selenium suite works |
+| [`tests/playwright/README.md`](../tests/playwright/README.md) | How the Playwright suite works |
 
 ---
 
@@ -382,26 +383,33 @@ No CI/CD pipeline, containers, infrastructure as code, monitoring or alerting, l
 
 ## 8. Quality infrastructure
 
-### 8.1 Automated end-to-end suite (`tests/e2e/`)
+### 8.1 Two end-to-end suites, same 40 cases
+
+`docs/TEST_PLAN.md` has 40 test cases in 9 sections. Both suites automate the same cases, with the same row numbers and the same file-per-section layout, and both share one `tests/shared/` (server + database helpers) and one `tests/fixtures/` (upload files):
 
 ```
- npm run test:e2e
-        |
-        v
- node:test runner  (3 files at a time)
-        |
-        +-- one test file per section of docs/TEST_PLAN.md (01 ... 09)
-                |
-                +--> support/testServer.js   starts a real copy of the server
-                |       its own port (4101-4109, 4117, 4199)
-                |       its own throwaway SQLite in tests/e2e/.tmp/
-                |
-                +--> support/driver.js       Selenium WebDriver + headless Chrome
+ npm run test:selenium                         npm run test:playwright
+        |                                              |
+        v                                              v
+ node:test runner  (3 files at a time)          @playwright/test (3 files at a time)
+        |                                              |
+        +-- tests/selenium/0N-*.test.js                +-- tests/playwright/0N-*.spec.js
+                |                                              |
+                +--> tests/selenium/support/driver.js          Playwright's own browser control
+                |       Selenium WebDriver + headless Chrome   (no driver layer needed)
                 |       viewports: desktop 1280x900, phone 390x844, tablet 820x1100
                 |
-                +--> support/elements.js     click/type/wait helpers that retry
-                +--> support/db.js           direct SQLite seeding/reset
+                +--> tests/selenium/support/elements.js        (not needed: Playwright's
+                |       click/type/wait helpers that retry      locators already retry)
+                |
+                +--> tests/shared/testServer.js  <-------------+  starts a real copy of the
+                |       own port per file (41xx Selenium, 42xx Playwright)       server, own
+                |       own throwaway SQLite under tests/.tmp/                   throwaway DB
+                |
+                +--> tests/shared/db.js  <----------------------+  direct SQLite seeding/reset
 ```
+
+Run both, one after the other: `npm test`. `npm run test:selenium` / `npm run test:playwright` run just one. See `tests/selenium/README.md` and `tests/playwright/README.md` for the gotchas specific to each tool.
 
 | Property | Detail |
 |---|---|
@@ -409,7 +417,7 @@ No CI/CD pipeline, containers, infrastructure as code, monitoring or alerting, l
 | Coverage | 40 test-plan rows across 9 files; row 37 (real phone scanning the QR) is skipped because it cannot be automated |
 | Last run | 37 passed, 1 skipped, 0 failed, about 23 seconds |
 | Isolation | Every file runs its own server on its own port with its own database; the real `DATABASE/` is never touched |
-| Watching it | `HEADLESS=false node --test tests/e2e/02-passenger-ordering.test.js` |
+| Watching it | `HEADLESS=false node --test tests/selenium/02-passenger-ordering.test.js` |
 | Concurrency | Capped at 3 files at once; running all 9 at once overloaded the dev laptop |
 
 The AI tests start a second server with the AI key blanked, to test the "AI unavailable" state for real instead of faking it in the browser.
@@ -458,7 +466,7 @@ API/
   app.js               middleware stack and route mounting
   config.js            MAX_CONDITIONS
   db/                  connection.js, schema.sql, seed.js, migrate.js
-  data/                seatGrid, aircraftFleet, menuCatalog, healthConditions, diningMatrix (legacy)
+  data/                seatGrid, aircraftFleet, menuCatalog, healthConditions, diningMatrix (legacy, still backs the randomize tool)
   routes/              one file per area
   controllers/         HTTP layer
   models/              SQL and business rules
@@ -474,12 +482,16 @@ WEB/
   images/menu/         36 dish photos (.webp) + thumb/
 assets/menu-originals/ full-size source photos (not served)
 DATABASE/              catering.sqlite (git-ignored) and backups/
-docs/                  ARCHITECTURE, PROJECT_SUMMARY, HANDOVER, TEST_PLAN
-tests/e2e/             Selenium suite (9 files + support/ + fixtures/)
+docs/                  ARCHITECTURE, PROJECT_SUMMARY, HANDOVER, TEST_PLAN, cover_page.html
+tests/
+  selenium/            Selenium suite (9 files + support/)
+  playwright/          Playwright suite, same 9 sections + support/
+  shared/              testServer.js, db.js — used by both suites
+  fixtures/            sample-dish.png, not-an-image.txt — used by both suites
 .env.example           every setting, documented
 ```
 
-About 8,500 lines of hand-written application code, plus the test suite.
+About 8,500 lines of hand-written application code, plus the test suites.
 
 ---
 
@@ -500,6 +512,6 @@ Auth legend: **Public**, **Crew** (bearer token), **Owner** (`x-order-token`).
 | Admin meals | `GET/POST /api/admin/meals`, `PUT/DELETE /api/admin/meals/:id`, `POST/DELETE /api/admin/meals/:id/image` |
 | Admin rules | `GET/POST /api/admin/conditions`, `PUT/DELETE .../:id`, `POST/DELETE /api/admin/tags` |
 | Reports | `GET /api/admin/reports/summary`, `GET /api/admin/export/orders.xlsx`, `.pdf` |
-| Legacy | `GET /api/menu/:class/:haul`, `GET /api/dining-matrix` (unused by the frontend) |
+| Legacy | `GET /api/menu/:class/:haul` (the read-only Dining page) |
 
 Status codes used: 400 bad input, 401 or 403 not allowed, 404 not found, 409 conflict (edit after preparing, delete a dish on an order), 422 health conflict, 429 rate limited, 502 AI failure, 503 AI not configured. The full table with request bodies is in `HANDOVER.md` section 9.

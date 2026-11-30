@@ -3,10 +3,10 @@
 // this file is about the server refusing to be bypassed, and the no-conditions path.
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { buildDriver } = require('./support/driver');
 const { click, type, visible, waitCount, textOf } = require('./support/elements');
-const db = require('./support/db');
+const db = require('../shared/db');
 const ports = require('./support/ports');
 
 let server;

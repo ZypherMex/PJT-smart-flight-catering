@@ -82,7 +82,7 @@ Decisions made at the planning stage, all confirmed with the owner:
 - A 22-section engineering handover (`HANDOVER.md`) covering architecture, database, API, security audit, performance, technical debt, roadmap and a starter prompt for the next assistant.
 - A fresh clone was installed and verified end to end (30 of 30 checks).
 - A Confluence test-plan PDF was matched exactly: `TEST_PLAN.md` has 40 cases in 9 sections.
-- A Selenium suite (`tests/e2e/`) automates them, one file per section. Result: **37 passed, 1 skipped (real-phone QR scan), 0 failed, about 23 seconds.**
+- A Selenium suite (`tests/selenium/`) automates them, one file per section. Result: **37 passed, 1 skipped (real-phone QR scan), 0 failed, about 23 seconds.**
 - Everything was pushed to GitHub.
 
 ---
@@ -119,7 +119,7 @@ By the numbers: about 8,500 lines of application code, 312 seats, 88 dishes (36 
 | Cold first server start took over 20 s | Likely a security scan on the laptop | 60 s ready timeout in the tests |
 | Windows kept the SQLite file locked after a server stopped | Delayed file-handle release | Cleanup retries |
 | Running all 9 test files at once was very slow | Laptop overloaded | Concurrency capped at 3 |
-| Test-only traps (native `confirm()` blocking the driver, a `localStorage.clear()` race, stale elements) | Real browser behaviour | Helpers and notes in `tests/e2e/README.md` |
+| Test-only traps (native `confirm()` blocking the driver, a `localStorage.clear()` race, stale elements) | Real browser behaviour | Helpers and notes in `tests/selenium/README.md` |
 
 ---
 
@@ -152,7 +152,7 @@ A prioritised roadmap and a 20-item technical-debt register are in `HANDOVER.md`
 1. Have catering staff review every allergen tag, and consider blocking unreviewed dishes.
 2. Test on real phones over Wi-Fi.
 3. Set a strong `CREW_PASSKEY`, and put the system on an isolated WPA2/3 network or behind TLS.
-4. Add a CI job that runs `npm run test:e2e` on every push.
+4. Add a CI job that runs `npm run test:selenium` on every push.
 5. Add a flight entity, order history, and per-user crew accounts.
 6. Build the remaining aircraft.
 
@@ -164,5 +164,5 @@ A prioritised roadmap and a 20-item technical-debt register are in `HANDOVER.md`
 npm install
 copy .env.example .env      # then set CREW_PASSKEY and, optionally, the AI key
 npm start                   # prints the passenger URL
-npm run test:e2e            # needs Google Chrome installed
+npm run test:selenium            # needs Google Chrome installed
 ```

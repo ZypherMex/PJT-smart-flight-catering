@@ -1,8 +1,8 @@
 // Covers docs/TEST_PLAN.md "Passenger Ordering" (rows 6-15).
 const { test, expect } = require('@playwright/test');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { newPage, closePage, freshVisit, enterSeat, adminRequest } = require('./support/helpers');
-const db = require('./support/db');
+const db = require('../shared/db');
 const ports = require('./support/ports');
 
 test.describe.configure({ mode: 'serial' });

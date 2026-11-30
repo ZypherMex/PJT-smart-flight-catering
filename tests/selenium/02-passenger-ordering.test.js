@@ -1,10 +1,10 @@
 // Covers docs/TEST_PLAN.md "Passenger Ordering" (rows 6-15).
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { buildDriver } = require('./support/driver');
 const { click, type, visible, textOf, waitText, waitCount, count, freshVisit } = require('./support/elements');
-const db = require('./support/db');
+const db = require('../shared/db');
 const ports = require('./support/ports');
 
 let server;

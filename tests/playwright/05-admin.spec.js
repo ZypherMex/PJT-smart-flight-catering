@@ -1,9 +1,9 @@
 // Covers docs/TEST_PLAN.md "Admin" (rows 25-29).
 const { test, expect } = require('@playwright/test');
 const path = require('path');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { newPage, closePage, crewLogin, adminRequest, placeOrder } = require('./support/helpers');
-const db = require('./support/db');
+const db = require('../shared/db');
 const ports = require('./support/ports');
 
 test.describe.configure({ mode: 'serial' });
@@ -37,7 +37,7 @@ test('row 25: a new meal can be added with a photo', async () => {
   await page.selectOption('select[name="classType"]', { label: 'Economy' });
   await page.selectOption('select[name="haulLength"]', { label: 'Long haul' });
   await page.selectOption('select[name="category"]', { label: 'Dinner' });
-  await page.setInputFiles('#photoInput', path.join(__dirname, 'fixtures', 'sample-dish.png'));
+  await page.setInputFiles('#photoInput', path.join(__dirname, '..', 'fixtures', 'sample-dish.png'));
   await expect(page.locator('#photoPreview img')).toBeVisible();
 
   await page.click('#saveMealBtn');
@@ -57,7 +57,7 @@ test('row 26: uploading a non-image file as a photo is reported, not silently ac
   await page.click('[data-action="edit"]');
   await expect(page.locator('#mealForm')).toBeVisible();
 
-  await page.setInputFiles('#photoInput', path.join(__dirname, 'fixtures', 'not-an-image.txt'));
+  await page.setInputFiles('#photoInput', path.join(__dirname, '..', 'fixtures', 'not-an-image.txt'));
   await page.click('#saveMealBtn');
   await expect(page.locator('#mealForm')).toHaveCount(0);
   await expect(page.locator('#toast')).toContainText(/not a valid image|JPG, PNG|photo was not uploaded/i);

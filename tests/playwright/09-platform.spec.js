@@ -1,6 +1,6 @@
 // Covers docs/TEST_PLAN.md "Platform" (rows 39-40).
 const { test, expect } = require('@playwright/test');
-const { startTestServer } = require('./support/testServer');
+const { startTestServer } = require('../shared/testServer');
 const { newPage, closePage } = require('./support/helpers');
 const ports = require('./support/ports');
 

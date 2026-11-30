@@ -8,13 +8,13 @@ one in `DATABASE/`.
 ## Run it
 
 ```
-npm run test:e2e
+npm run test:selenium
 ```
 
 Or a single file while working on it:
 
 ```
-node --test tests/e2e/02-passenger-ordering.test.js
+node --test tests/selenium/02-passenger-ordering.test.js
 ```
 
 ### Prerequisites
@@ -31,7 +31,7 @@ By default Chrome runs headless (no visible window), which is faster and what
 CI would use. To watch it while debugging a test:
 
 ```
-HEADLESS=false node --test tests/e2e/02-passenger-ordering.test.js
+HEADLESS=false node --test tests/selenium/02-passenger-ordering.test.js
 ```
 
 ## Layout
