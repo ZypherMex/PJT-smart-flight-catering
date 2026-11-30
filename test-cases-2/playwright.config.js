@@ -1,0 +1,24 @@
+// Playwright version of the end-to-end suite. Same 40 rows as docs/TEST_PLAN.md
+// (and the Selenium suite in tests/e2e), one spec file per section.
+const { defineConfig } = require('@playwright/test');
+
+module.exports = defineConfig({
+  testDir: __dirname,
+  testMatch: '*.spec.js',
+  // Each file starts its own server and its tests share state, so tests inside
+  // a file run in order; different files run side by side (capped at 3).
+  fullyParallel: false,
+  workers: 3,
+  timeout: 60000,
+  expect: { timeout: 8000 },
+  reporter: [['list']],
+  use: {
+    // Uses the Google Chrome already installed on the machine, so there is no
+    // separate browser download. Set PW_BROWSER=chromium to use Playwright's own.
+    channel: process.env.PW_BROWSER === 'chromium' ? undefined : 'chrome',
+    headless: process.env.HEADLESS !== 'false',
+    actionTimeout: 8000,
+    screenshot: 'only-on-failure',
+  },
+  outputDir: require('path').join(__dirname, '.results'),
+});

@@ -7,3 +7,5 @@ npm-debug.log*
 .env
 DATABASE/backups/
 tests/e2e/.tmp/
+test-cases-2/.tmp/
+test-cases-2/.results/
