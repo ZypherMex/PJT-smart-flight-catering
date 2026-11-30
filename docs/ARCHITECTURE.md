@@ -12,6 +12,7 @@ For related documents:
 | [`docs/TEST_PLAN.md`](TEST_PLAN.md) | The 40 manual/automated test cases |
 | [`tests/selenium/README.md`](../tests/selenium/README.md) | How the Selenium suite works |
 | [`tests/playwright/README.md`](../tests/playwright/README.md) | How the Playwright suite works |
+| [`docs/REDUCING_STORAGE.md`](REDUCING_STORAGE.md) | What's taking up space and how to safely shrink it |
 
 ---
 
