@@ -2,7 +2,9 @@ const path = require('path');
 const fs = require('fs');
 const Database = require('better-sqlite3');
 
-const DB_PATH = path.join(__dirname, '..', '..', 'DATABASE', 'catering.sqlite');
+// DATABASE_PATH lets automated tests (tests/e2e) point the server at a throwaway
+// database instead of the real one. Unset in normal/production use.
+const DB_PATH = process.env.DATABASE_PATH || path.join(__dirname, '..', '..', 'DATABASE', 'catering.sqlite');
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
