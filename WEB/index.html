@@ -50,7 +50,18 @@
           <p class="aircraft-tagline">Select a flight and review what every passenger has ordered.</p>
           <div class="aircraft-meta"><span class="badge badge-muted">Passkey required</span><span class="role-card-arrow">&#8594;</span></div>
         </button>
+        <button type="button" class="aircraft-card role-card" id="myOrderCard">
+          <div class="role-icon-badge role-icon-status">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="aircraft-name">My Order</div>
+          <p class="aircraft-tagline">Already ordered? Check whether your meal is ready.</p>
+          <div class="aircraft-meta"><span class="badge badge-live">Check status</span><span class="role-card-arrow">&#8594;</span></div>
+        </button>
       </div>
+      <p class="role-notice" id="myOrderNotice" hidden>No order found on this device yet. Choose Customer above to place one.</p>
     </section>
   </main>
 

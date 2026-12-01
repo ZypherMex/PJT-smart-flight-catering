@@ -34,7 +34,20 @@
     <section class="op-card" id="seatCard">
       <div id="seatForm">
         <h2>Your seat</h2>
-        <p class="op-sub">Enter the seat number printed above your seat, for example <strong>12A</strong>.</p>
+        <p class="op-sub">Tap your seat on the map below, or scan the code to order from your own phone instead.</p>
+
+        <div class="op-seatpicker">
+          <div class="seatmap-viewport op-seatpicker-viewport">
+            <div class="seatmap-scale" id="seatmap"><div class="panel-placeholder">Loading seat map&hellip;</div></div>
+          </div>
+          <div class="op-seatpicker-qr">
+            <img id="seatPickerQr" width="132" height="132" alt="QR code that opens this ordering page">
+            <p class="op-seatpicker-qr-label">Scan to order<br>from your phone</p>
+          </div>
+        </div>
+
+        <p class="op-seatpicker-or">&mdash; or enter your seat number &mdash;</p>
+        <p class="op-sub">The seat number is printed above your seat, for example <strong>12A</strong>.</p>
         <div class="op-field">
           <label for="seatInput">Seat number</label>
           <input class="op-input" id="seatInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="12A">
@@ -79,8 +92,6 @@
         <h2 class="op-section-title">Choose your meals</h2>
         <div id="menuCategories"><div class="panel-placeholder">Loading menu&hellip;</div></div>
       </section>
-
-      <p class="op-fineprint op-alt-link">Prefer to pick your seat on the aircraft map? <a href="a350.html">Open the seat map</a></p>
     </div>
 
   </main>

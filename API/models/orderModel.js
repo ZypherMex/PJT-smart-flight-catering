@@ -222,7 +222,11 @@ const placeTransaction = db.transaction((input) => {
   const { name, haulLength, conditions, picks } = validateInput(input, seat);
 
   const existing = db.prepare('SELECT * FROM orders WHERE seat_id = ?').get(seat.seatId);
-  if (existing) {
+  // A completed order is finished business: the seat is free again for a new
+  // order (the same passenger reordering, or a new one), no crew action
+  // needed. Ownership of the old, finished order no longer matters.
+  const reusingCompletedSeat = !!existing && existing.status === 'completed';
+  if (existing && !reusingCompletedSeat) {
     if (!safeEqual(existing.edit_token, input.token)) {
       throw new HttpError(
         403,
@@ -282,7 +286,7 @@ const placeTransaction = db.transaction((input) => {
 
   let orderId;
   let token;
-  if (existing) {
+  if (existing && !reusingCompletedSeat) {
     orderId = existing.id;
     token = existing.edit_token;
     db.prepare(
@@ -291,6 +295,10 @@ const placeTransaction = db.transaction((input) => {
     db.prepare('DELETE FROM order_items WHERE order_id = ?').run(orderId);
     db.prepare('DELETE FROM order_conditions WHERE order_id = ?').run(orderId);
   } else {
+    // A finished order on this seat is cleared out of the way first (its items
+    // and conditions cascade away with it) so the new one starts clean —
+    // same effect as the crew manually releasing the seat, just automatic.
+    if (reusingCompletedSeat) db.prepare('DELETE FROM orders WHERE id = ?').run(existing.id);
     token = crypto.randomBytes(16).toString('hex');
     orderId = db
       .prepare('INSERT INTO orders (seat_id, passenger_name, class_type, haul_length, edit_token) VALUES (?, ?, ?, ?, ?)')
@@ -311,7 +319,7 @@ const placeTransaction = db.transaction((input) => {
   }
   upsertPreferences(seat.seatId, { checks, haulLength });
 
-  return { orderId, token, created: !existing };
+  return { orderId, token, created: !existing || reusingCompletedSeat };
 });
 
 function placeOrUpdateOrder(input) {

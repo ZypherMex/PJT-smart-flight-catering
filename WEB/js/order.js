@@ -1,6 +1,8 @@
 import { escapeHtml } from './util.js';
 import { ApiError, getHealthConditions, getSeatInfo, getPortalMenu, placeOrder, getMyOrder } from './orderApi.js';
 import { recommendMeal } from './recommendApi.js';
+import { getGridConfig, getAllSeats } from './api.js';
+import { renderSeatMap } from './seatGrid.js';
 
 const CATEGORY_LABELS = {
   snack: 'Snack',
@@ -66,7 +68,12 @@ const state = {
   aiAvailable: null, // null until the server says; false when no AI key is set up
 };
 
-const isLocked = () => !!state.order && state.order.status !== 'pending';
+// The crew is actively on a non-pending order until it's completed — at that
+// point the meal is done and the seat is free again for a new order, so it's
+// no longer "locked" the way an order mid-prep is.
+const ACTIVE_LOCKED_STATUSES = ['preparing', 'prepared', 'delivered'];
+const isLocked = () => !!state.order && ACTIVE_LOCKED_STATUSES.includes(state.order.status);
+const isCompleted = () => !!state.order && state.order.status === 'completed';
 const pickCount = () => Object.values(state.selections).filter(Boolean).length;
 
 function findMenuItem(itemId) {
@@ -330,7 +337,8 @@ function renderStatus() {
         `<li class="${index < currentIndex ? 'is-done' : ''}${index === currentIndex ? ' is-current' : ''}"><span>${label}</span></li>`
     ).join('')}</ol>
     <p class="op-status-text">${STATUS_TEXT[order.status]}</p>
-    <ul class="op-order-list">${meals}</ul>`;
+    <ul class="op-order-list">${meals}</ul>
+    ${order.status === 'completed' ? '<p class="op-status-text op-status-reorder">Ready for another order? Choose below and tap <strong>Place New Order</strong>.</p>' : ''}`;
   card.hidden = false;
 }
 
@@ -345,7 +353,7 @@ function renderActionBar() {
   const button = $('placeOrderBtn');
   const locked = isLocked();
 
-  button.textContent = state.busy ? 'Sending…' : state.order ? 'Update Order' : 'Place Order';
+  button.textContent = state.busy ? 'Sending…' : isCompleted() ? 'Place New Order' : state.order ? 'Update Order' : 'Place Order';
   button.disabled = state.busy || locked || count === 0;
   $('actionSummary').textContent = locked
     ? 'Order locked — the crew is on it'
@@ -690,6 +698,29 @@ function connectSocket() {
 // Start-up
 // ---------------------------------------------------------------------------
 
+// The QR is just this page's own address, same mechanism as qr.html — public
+// endpoint, no crew auth, and always correct for whatever address this page
+// was actually reached at.
+function renderSeatPickerQr() {
+  const url = `${window.location.origin}/order.html`;
+  $('seatPickerQr').src = `/api/qr.svg?url=${encodeURIComponent(url)}`;
+}
+
+// The same public, unauthenticated map used by a350.html's customer picker —
+// tapping a seat here does exactly what typing it and pressing Continue does.
+async function initSeatPicker() {
+  renderSeatPickerQr();
+  try {
+    const [gridConfig, seats] = await Promise.all([getGridConfig(), getAllSeats()]);
+    renderSeatMap(gridConfig, seats, (seatId) => {
+      $('seatInput').value = seatId;
+      submitSeat(seatId);
+    });
+  } catch (err) {
+    $('seatmap').innerHTML = '<div class="panel-placeholder">Could not load the seat map. You can still enter your seat number below.</div>';
+  }
+}
+
 function bindEvents() {
   $('seatContinue').addEventListener('click', () => submitSeat($('seatInput').value));
   $('seatInput').addEventListener('keydown', (e) => {
@@ -718,6 +749,7 @@ async function init() {
   }
 
   connectSocket();
+  initSeatPicker();
   fetch('/api/features')
     .then((res) => res.json())
     .then((features) => {
@@ -729,11 +761,24 @@ async function init() {
 
   const params = new URLSearchParams(window.location.search);
   const linkedSeat = params.get('seat');
-  if (linkedSeat) window.history.replaceState(null, '', 'order.html'); // keep the address bar tidy
-  const startSeat = linkedSeat || store.get('meal.seat');
-  if (startSeat) {
-    $('seatInput').value = startSeat;
-    await submitSeat(startSeat);
+  // ?pick=1 (the landing page's plain "Customer" link) means "show the seat
+  // picker regardless of what's remembered" — a deliberate fresh start, not a
+  // page reload. A reload carries no query string at all and still resumes
+  // whatever seat was last used, which is what lets an in-progress order
+  // survive a refresh. An explicit ?seat= (the map, or the "My Order" link)
+  // always wins over both.
+  const forcePicker = params.has('pick');
+  if (linkedSeat || forcePicker) window.history.replaceState(null, '', 'order.html'); // keep the address bar tidy
+
+  if (linkedSeat) {
+    $('seatInput').value = linkedSeat;
+    await submitSeat(linkedSeat);
+  } else if (!forcePicker) {
+    const startSeat = store.get('meal.seat');
+    if (startSeat) {
+      $('seatInput').value = startSeat;
+      await submitSeat(startSeat);
+    }
   }
 }
 
