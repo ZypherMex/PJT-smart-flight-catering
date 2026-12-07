@@ -3,7 +3,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { startTestServer } = require('../shared/testServer');
 const { buildDriver } = require('./support/driver');
-const { click, type, visible, textOf, waitText, waitCount, count, freshVisit } = require('./support/elements');
+const { click, type, visible, textOf, waitText, waitCount, count, freshVisit, isStale } = require('./support/elements');
 const db = require('../shared/db');
 const ports = require('./support/ports');
 
@@ -151,15 +151,24 @@ test('row 15: a dish marked unavailable updates the open order page live', async
   // the same as an actual admin action would.
   await setMealAvailable(driver, server.baseUrl, dish.id, false);
   await driver.wait(async () => {
-    const els = await driver.findElements({ css: '.op-meal' });
-    for (const el of els) {
-      const text = await el.getText();
-      if (text.includes('Caviar')) {
-        const cls = await el.getAttribute('class');
-        return cls.includes('is-blocked');
+    try {
+      const els = await driver.findElements({ css: '.op-meal' });
+      for (const el of els) {
+        const text = await el.getText();
+        if (text.includes('Caviar')) {
+          const cls = await el.getAttribute('class');
+          return cls.includes('is-blocked');
+        }
       }
+      return false;
+    } catch (err) {
+      // menu:changed re-renders the whole list live; a node found a moment
+      // ago can be swapped out before its text/class is read. Same missed
+      // poll the shared waitText/waitCount helpers already tolerate — not a
+      // real failure, so retry instead of failing the whole wait.
+      if (isStale(err)) return false;
+      throw err;
     }
-    return false;
   }, 6000, 'Caviar never greyed out after being marked unavailable');
   await setMealAvailable(driver, server.baseUrl, dish.id, true); // restore
 });

@@ -1,6 +1,14 @@
 // Small readability wrappers over raw Selenium calls, used by every test file.
 const { By, until } = require('selenium-webdriver');
 
+// SLOWMO=<ms> adds a pause after every click/type, purely so a developer can
+// actually watch a test happen with HEADLESS=false — unset, this is a no-op,
+// so normal (fast, CI-speed) runs are completely unaffected.
+const SLOWMO_MS = Number(process.env.SLOWMO) || 0;
+async function slowmoPause(driver) {
+  if (SLOWMO_MS > 0) await driver.sleep(SLOWMO_MS);
+}
+
 function locate(driver, selector, timeoutMs = 8000) {
   return driver.wait(until.elementLocated(By.css(selector)), timeoutMs, `never appeared: ${selector}`);
 }
@@ -25,6 +33,7 @@ async function click(driver, selector, timeoutMs = 8000) {
     // element instead of simulating a pointer click at its screen coordinates.
     await driver.executeScript('arguments[0].click();', el);
   }
+  await slowmoPause(driver);
   return el;
 }
 
@@ -32,6 +41,7 @@ async function type(driver, selector, text, timeoutMs = 8000) {
   const el = await visible(driver, selector, timeoutMs);
   await el.clear();
   await el.sendKeys(text);
+  await slowmoPause(driver);
   return el;
 }
 
@@ -130,4 +140,4 @@ async function freshVisit(driver, url) {
   await driver.get(url);
 }
 
-module.exports = { By, until, locate, visible, click, type, textOf, all, count, isPresent, waitText, waitAnyText, waitCount, selectByValue, freshVisit };
+module.exports = { By, until, locate, visible, click, type, textOf, all, count, isPresent, waitText, waitAnyText, waitCount, selectByValue, freshVisit, isStale };

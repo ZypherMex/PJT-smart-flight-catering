@@ -17,6 +17,9 @@ module.exports = defineConfig({
     // separate browser download. Set PW_BROWSER=chromium to use Playwright's own.
     channel: process.env.PW_BROWSER === 'chromium' ? undefined : 'chrome',
     headless: process.env.HEADLESS !== 'false',
+    // SLOWMO=<ms> adds a pause after every action, purely so a developer can
+    // watch a test with HEADLESS=false — unset, this is 0 (no effect).
+    launchOptions: { slowMo: Number(process.env.SLOWMO) || 0 },
     actionTimeout: 8000,
     screenshot: 'only-on-failure',
   },
