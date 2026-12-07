@@ -29,9 +29,16 @@ export function getSeatInfo(seatId) {
   return request('GET', `/api/seats/${encodeURIComponent(seatId)}`);
 }
 
-export function getPortalMenu({ seat, haul, conditions, token }) {
-  const query = new URLSearchParams({ seat, haul, conditions: conditions.join(',') });
+// Flight length is an admin-set property of the one flight this system
+// represents, not a passenger choice — the server derives it itself and
+// ignores any haul sent here, so it's not part of this request at all.
+export function getPortalMenu({ seat, conditions, token }) {
+  const query = new URLSearchParams({ seat, conditions: conditions.join(',') });
   return request('GET', `/api/portal/menu?${query}`, { token });
+}
+
+export function getFlightSettings() {
+  return request('GET', '/api/flight-settings');
 }
 
 export function placeOrder(body, token) {

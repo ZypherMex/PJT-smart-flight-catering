@@ -5,7 +5,7 @@ const app = require('./app');
 const { initSocket } = require('./realtime/socket');
 const { getAccessUrls } = require('./services/networkService');
 const { isAiConfigured, describeAi } = require('./services/aiConfig');
-const { migrateSeatPreferencesColumns, seedSeatsIfEmpty, seedMenuIfEmpty, syncMenuImages } = require('./db/seed');
+const { migrateSeatPreferencesColumns, seedSeatsIfEmpty, seedMenuIfEmpty, syncMenuImages, seedFlightSettingsIfMissing } = require('./db/seed');
 const {
   migrateMenuColumns,
   migrateOrderColumns,
@@ -35,6 +35,8 @@ console.log(`Seats table ready (${seatCount} seats).`);
 
 const menuItemCount = seedMenuIfEmpty();
 console.log(`Menu table ready (${menuItemCount} items).`);
+
+seedFlightSettingsIfMissing();
 
 migrateMenuColumns();
 migrateOrderColumns();

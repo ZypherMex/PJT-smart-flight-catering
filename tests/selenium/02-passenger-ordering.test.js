@@ -6,6 +6,7 @@ const { buildDriver } = require('./support/driver');
 const { click, type, visible, textOf, waitText, waitCount, count, freshVisit, isStale } = require('./support/elements');
 const db = require('../shared/db');
 const ports = require('./support/ports');
+const { setFlightHaul } = require('./support/flightSettings');
 
 let server;
 let driver;
@@ -72,15 +73,17 @@ test('row 7: a valid seat shows its cabin class, which is locked not chosen', as
   assert.equal(await count(driver, '#seatSummary select'), 0, 'class must not be a dropdown');
 });
 
-// Row 8: switching flight length updates the menu
-test('row 8: switching flight length changes which dishes are offered', async () => {
+// Row 8: the admin changing the flight type updates the open page's menu live
+test('row 8: the admin changing the flight type changes which dishes are offered', async () => {
   await waitCount(driver, '.op-meal', (n) => n > 0);
   const before = await count(driver, '.op-meal');
-  await click(driver, '[data-haul="longHaul"]');
-  await driver.sleep(400); // menu re-fetch
+  await setFlightHaul(driver, server.baseUrl, 'longHaul');
+  await driver.sleep(400); // the server's menu:changed broadcast reaches the open page
   await waitCount(driver, '.op-meal', (n) => n > 0);
   const after = await count(driver, '.op-meal');
-  assert.notEqual(before, after, 'long haul should offer a different number of dishes than the default short haul');
+  assert.notEqual(before, after, 'long haul should offer a different number of dishes than short haul');
+  await setFlightHaul(driver, server.baseUrl, 'shortHaul'); // restore for the rest of this file's tests
+  await driver.sleep(400);
 });
 
 // Row 9: a declared condition blocks a matching dish with a reason
@@ -142,7 +145,8 @@ test('row 15: a dish marked unavailable updates the open order page live', async
   await freshVisit(driver, `${server.baseUrl}/order.html`); // driver already has an earlier seat remembered
   await type(driver, '#seatInput', seat);
   await click(driver, '#seatContinue');
-  await click(driver, '[data-haul="longHaul"]');
+  await setFlightHaul(driver, server.baseUrl, 'longHaul'); // Caviar is a long-haul dish
+  await driver.sleep(400);
   await waitCount(driver, '.op-meal', (n) => n > 0);
 
   const dish = db.menuItem(server.dbPath, 'Caviar', 'First', 'longHaul');
@@ -171,4 +175,5 @@ test('row 15: a dish marked unavailable updates the open order page live', async
     }
   }, 6000, 'Caviar never greyed out after being marked unavailable');
   await setMealAvailable(driver, server.baseUrl, dish.id, true); // restore
+  await setFlightHaul(driver, server.baseUrl, 'shortHaul'); // restore
 });

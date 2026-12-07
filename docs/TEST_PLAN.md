@@ -84,7 +84,7 @@ Two columns per tester/environment, same pattern as the AVD plan (one row per te
 |---|---|---|---|---|
 | 6 | Enter an unknown seat number | | | Friendly "couldn't find seat" message |
 | 7 | Enter a valid seat; class shown is locked (not chosen) | | | |
-| 8 | Switch flight length; menu updates to match | | | |
+| 8 | Admin sets the flight's haul length; the open passenger page's menu updates to match, live | | | Flight type is an admin setting, not a passenger choice — see the admin "Flight" tab |
 | 9 | Select a health condition; a matching dish greys out with a reason | | | e.g. "Contains eggs" |
 | 10 | Try to select 6 health conditions | | | Should stop at 5 (or `MAX_CONDITIONS`) |
 | 11 | Select one dish per category, Place Order | | | |

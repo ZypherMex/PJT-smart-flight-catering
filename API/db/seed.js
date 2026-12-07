@@ -103,4 +103,17 @@ function syncMenuImages() {
   return updated;
 }
 
-module.exports = { migrateSeatPreferencesColumns, seedSeatsIfEmpty, seedMenuIfEmpty, syncMenuImages };
+// The one flight this system represents — a single settings row, created
+// once. Never overwritten on later startups, so an admin's choice survives a
+// restart (same idempotent-insert pattern as every other seed here).
+function seedFlightSettingsIfMissing() {
+  db.prepare('INSERT OR IGNORE INTO flight_settings (id) VALUES (1)').run();
+}
+
+module.exports = {
+  migrateSeatPreferencesColumns,
+  seedSeatsIfEmpty,
+  seedMenuIfEmpty,
+  syncMenuImages,
+  seedFlightSettingsIfMissing,
+};

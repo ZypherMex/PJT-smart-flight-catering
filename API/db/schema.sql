@@ -123,3 +123,15 @@ CREATE TABLE IF NOT EXISTS order_conditions (
   label        TEXT NOT NULL,
   PRIMARY KEY (order_id, condition_id)
 );
+
+-- The one flight this system represents right now (there is no multi-flight
+-- model). A single row, admin-editable: haul length used to be chosen by each
+-- passenger independently, which made no sense for two people on the same
+-- physical flight — it's now a property of the flight itself. menu_locked
+-- hides the ordering UI from passengers until the admin is ready to open it.
+CREATE TABLE IF NOT EXISTS flight_settings (
+  id          INTEGER PRIMARY KEY CHECK(id = 1),
+  haul_length TEXT NOT NULL DEFAULT 'shortHaul' CHECK(haul_length IN ('shortHaul','mediumHaul','longHaul')),
+  menu_locked INTEGER NOT NULL DEFAULT 0,
+  updated_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

@@ -70,7 +70,9 @@ test('row 27: a meal can be marked unavailable and given a stock limit', async (
   const id = await page.locator('.ad-meal').getAttribute('data-id');
 
   await page.click('.ad-meal .ad-switch');
-  await expect(page.locator('.ad-switch em').first()).toContainText(/Unavailable/);
+  // Scoped to .ad-meal: the admin Flight tab added its own, unrelated
+  // .ad-switch (the menu lock toggle) elsewhere on this same page.
+  await expect(page.locator('.ad-meal .ad-switch em').first()).toContainText(/Unavailable/);
 
   await page.fill(`#stock-${id}`, '3');
   await page.press(`#stock-${id}`, 'Tab'); // blur to save

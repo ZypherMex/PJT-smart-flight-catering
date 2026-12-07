@@ -100,6 +100,8 @@
 .ad-check > span{font-size:14px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--text);}
 .ad-section-label{margin:18px 0 4px;font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);}
 .ad-note{margin:2px 0 10px;color:var(--muted);font-size:12.5px;line-height:1.5;}
+.ad-haul-picker{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px;}
+.ad-haul-picker .ad-btn{min-width:130px;}
 .ad-callout{background:var(--warn-bg);color:var(--warn-fg);border-radius:12px;padding:12px 14px;font-size:13px;line-height:1.5;margin-bottom:14px;font-weight:600;}
 .ad-pill-group{margin-bottom:10px;}
 .ad-pill-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}

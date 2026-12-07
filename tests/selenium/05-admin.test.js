@@ -7,6 +7,7 @@ const { buildDriver } = require('./support/driver');
 const { click, type, textOf, visible, waitCount, waitText, waitAnyText, By, until } = require('./support/elements');
 const db = require('../shared/db');
 const ports = require('./support/ports');
+const { setFlightHaul } = require('./support/flightSettings');
 
 let server;
 let driver;
@@ -96,7 +97,9 @@ test('row 27: a meal can be marked unavailable and given a stock limit', async (
   const id = await driver.findElement(By.css('.ad-meal')).getAttribute('data-id');
 
   await click(driver, '.ad-meal .ad-switch');
-  await waitText(driver, '.ad-switch em', /Unavailable/, 5000);
+  // Scoped to .ad-meal: the admin Flight tab added its own, unrelated
+  // .ad-switch (the menu lock toggle) elsewhere on this same page.
+  await waitText(driver, '.ad-meal .ad-switch em', /Unavailable/, 5000);
 
   await type(driver, `#stock-${id}`, '3');
   await driver.findElement(By.css(`#stock-${id}`)).sendKeys('\t'); // blur to trigger save
@@ -125,18 +128,25 @@ test('row 28: deleting a meal that is on an active order is blocked', async () =
   await waitCount(driver, '.ad-meal', (n) => n === 1, 6000);
   const id = await driver.findElement(By.css('.ad-meal')).getAttribute('data-id');
 
-  await driver.executeAsyncScript(
+  // "Automated Test Pie" only exists on the long-haul menu (row 25 created it
+  // that way); haul length is a flight-wide admin setting now, so the flight
+  // itself has to be on long-haul for this order to be acceptable at all.
+  await setFlightHaul(driver, server.baseUrl, 'longHaul');
+  const placed = await driver.executeAsyncScript(
     (url, seatId, itemId, done) => {
       fetch(`${url}/api/orders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seatId, haulLength: 'longHaul', conditions: [], selections: { dinner: Number(itemId) } }),
-      }).then(() => done());
+        body: JSON.stringify({ seatId, conditions: [], selections: { dinner: Number(itemId) } }),
+      })
+        .then((res) => res.json().then((body) => done({ status: res.status, body })))
+        .catch((err) => done({ status: 0, error: String(err) }));
     },
     server.baseUrl,
     seat,
     id
   );
+  assert.equal(placed.status, 201, `expected the order to be created: ${JSON.stringify(placed)}`);
 
   await click(driver, '[data-action="edit"]');
   await visible(driver, '#deleteMealBtn');

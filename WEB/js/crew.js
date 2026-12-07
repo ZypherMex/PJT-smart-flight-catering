@@ -1,7 +1,7 @@
 import { verifyCrewSession, logoutCrew, getCrewToken } from './crewAuth.js';
 import { mountCrewNav } from './crewNav.js';
 import { escapeHtml } from './util.js';
-import { ApiError, getHealthConditions } from './orderApi.js';
+import { ApiError, getHealthConditions, getFlightSettings } from './orderApi.js';
 import { listOrders, setOrderStatus, releaseOrder } from './crewApi.js';
 
 const CATEGORIES = [
@@ -29,6 +29,8 @@ const NEXT_STEP = {
 const CLASS_TAG = { First: 'cabin-first-tag', Business: 'cabin-business-tag', Economy: 'cabin-economy-tag' };
 
 const $ = (id) => document.getElementById(id);
+const HAUL_LABELS = { shortHaul: 'Short-Haul', mediumHaul: 'Medium-Haul', longHaul: 'Long-Haul' };
+const HAUL_ICONS = { shortHaul: '☀️', mediumHaul: '⛅', longHaul: '🌙' };
 
 const orders = new Map(); // order id -> latest order
 const rows = new Map(); // order id -> its DOM element
@@ -280,6 +282,8 @@ function connectSocket() {
     orders.delete(id);
     render();
   });
+  // An admin may have changed the flight's haul length (or a meal) while this board is open.
+  socket.on('menu:changed', () => refreshFlightBadge());
 }
 
 // ---------------------------------------------------------------------------
@@ -334,6 +338,16 @@ function bindEvents() {
   });
 }
 
+// The admin-set flight type — shown read-only, same badge the order page uses.
+async function refreshFlightBadge() {
+  try {
+    const { haulLength } = await getFlightSettings();
+    $('flightBadge').innerHTML = `<span class="flight-badge flight-badge-${haulLength}">${HAUL_ICONS[haulLength]} ${HAUL_LABELS[haulLength]}</span>`;
+  } catch (err) {
+    /* leave it blank — not worth a banner over */
+  }
+}
+
 async function fillConditionFilter() {
   try {
     const { conditions } = await getHealthConditions();
@@ -354,6 +368,7 @@ async function init() {
   mountCrewNav('orders');
   bindEvents();
   fillConditionFilter();
+  refreshFlightBadge();
   render();
   await loadOrders();
   connectSocket();

@@ -44,11 +44,15 @@ test('row 7: a valid seat shows its cabin class, which is locked not chosen', as
   await expect(page.locator('#seatSummary select')).toHaveCount(0);
 });
 
-test('row 8: switching flight length changes which dishes are offered', async () => {
+test('row 8: the admin changing the flight type changes which dishes are offered', async () => {
   await expect(page.locator('.op-meal').first()).toBeVisible();
   const before = await page.locator('.op-meal').count();
-  await page.click('[data-haul="longHaul"]');
+  // Flight length is an admin setting now (the one flight this system represents
+  // right now), not a passenger choice — the real endpoint, so the real
+  // menu:changed broadcast reaches this already-open page.
+  await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { haulLength: 'longHaul' });
   await expect.poll(async () => page.locator('.op-meal').count()).not.toBe(before);
+  await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { haulLength: 'shortHaul' }); // restore
 });
 
 test('row 9: declaring egg allergy greys out an egg dish with its reason', async () => {
@@ -100,7 +104,7 @@ test('row 15: a dish marked unavailable updates the open order page live', async
   const seat = db.firstSeat(server.dbPath, 'First');
   await freshVisit(page, `${server.baseUrl}/order.html`);
   await enterSeat(page, seat);
-  await page.click('[data-haul="longHaul"]');
+  await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { haulLength: 'longHaul' }); // Caviar is a long-haul dish
   await expect(page.locator('.op-meal').first()).toBeVisible();
 
   const dish = db.menuItem(server.dbPath, 'Caviar', 'First', 'longHaul');
@@ -108,4 +112,5 @@ test('row 15: a dish marked unavailable updates the open order page live', async
   await adminRequest(page, server.baseUrl, 'PUT', `/api/admin/meals/${dish.id}`, { isAvailable: false });
   await expect(page.locator('.op-meal.is-blocked', { hasText: 'Caviar' })).toBeVisible();
   await adminRequest(page, server.baseUrl, 'PUT', `/api/admin/meals/${dish.id}`, { isAvailable: true }); // restore
+  await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { haulLength: 'shortHaul' }); // restore
 });

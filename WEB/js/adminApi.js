@@ -69,4 +69,9 @@ export const adminApi = {
 
   createTag: (body) => request('POST', '/api/admin/tags', { body }),
   deleteTag: (tag) => request('DELETE', `/api/admin/tags/${encodeURIComponent(tag)}`),
+
+  // GET is public (no crewHeaders needed, but harmless to send) — reused here
+  // so the admin tab uses the exact same request/401 handling as everything else.
+  getFlightSettings: () => request('GET', '/api/flight-settings'),
+  updateFlightSettings: (body) => request('PUT', '/api/flight-settings', { body }),
 };

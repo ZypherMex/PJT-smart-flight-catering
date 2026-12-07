@@ -4,9 +4,10 @@ import { adminApi } from './adminApi.js';
 import { shared, initModalDismissal, errorText, toast } from './adminUi.js';
 import { initMeals } from './adminMeals.js';
 import { initConditions } from './adminConditions.js';
+import { initFlight } from './adminFlight.js';
 import { initReports, refreshReports } from './adminReports.js';
 
-const loaded = { meals: false, rules: false, reports: false };
+const loaded = { meals: false, rules: false, flight: false, reports: false };
 
 async function showTab(name) {
   document.querySelectorAll('.ad-tab').forEach((tab) => {
@@ -16,6 +17,7 @@ async function showTab(name) {
   });
   document.getElementById('tab-meals').hidden = name !== 'meals';
   document.getElementById('tab-rules').hidden = name !== 'rules';
+  document.getElementById('tab-flight').hidden = name !== 'flight';
   document.getElementById('tab-reports').hidden = name !== 'reports';
   history.replaceState(null, '', name === 'meals' ? 'admin.html' : `admin.html#${name}`);
 
@@ -24,7 +26,7 @@ async function showTab(name) {
   // Each tab loads its data the first time it is opened.
   if (loaded[name]) return;
   loaded[name] = true;
-  const starters = { meals: initMeals, rules: initConditions, reports: initReports };
+  const starters = { meals: initMeals, rules: initConditions, flight: initFlight, reports: initReports };
   await starters[name]();
 }
 
@@ -56,7 +58,7 @@ async function init() {
   });
 
   const hash = window.location.hash.slice(1);
-  await showTab(['rules', 'reports'].includes(hash) ? hash : 'meals');
+  await showTab(['rules', 'flight', 'reports'].includes(hash) ? hash : 'meals');
 }
 
 init();

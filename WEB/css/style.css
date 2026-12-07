@@ -214,9 +214,11 @@ body.mode-customer .crew-only{display:none;}
 .seat:hover{transform:translateY(-2px);box-shadow:0 4px 10px rgba(20,16,10,.14);}
 .seat.selected{outline:2px solid var(--emirates-red);outline-offset:1px;}
 
-.cabin-first .seat{width:50px;height:36px;font-size:12px;background:var(--accent-tint);border-color:var(--accent);}
-.cabin-business .seat{width:42px;height:30px;font-size:11px;background:var(--business-tint);border-color:var(--business);}
-.cabin-economy .seat{width:26px;height:22px;font-size:9px;background:var(--economy-tint);border-color:var(--economy);}
+/* No space: the cabin class and "seat" are both on the same button, not on
+   a separate ancestor — these must be compound selectors to ever match. */
+.seat.cabin-first{width:50px;height:36px;font-size:12px;background:var(--accent-tint);border-color:var(--accent);}
+.seat.cabin-business{width:42px;height:30px;font-size:11px;background:var(--business-tint);border-color:var(--business);}
+.seat.cabin-economy{width:26px;height:22px;font-size:9px;background:var(--economy-tint);border-color:var(--economy);}
 
 /* Invisible slot used to keep tapered rows (e.g. the final economy row near
    the tail) aligned with every other row's seat positions — occupies the
@@ -225,6 +227,14 @@ body.mode-customer .crew-only{display:none;}
 .seat-placeholder.cabin-first{width:50px;height:36px;}
 .seat-placeholder.cabin-business{width:42px;height:30px;}
 .seat-placeholder.cabin-economy{width:26px;height:22px;}
+
+/* Flight-type badge — read-only, admin-set (see the admin Flight tab). Shown
+   wherever the current flight's haul length needs to be visible: the order
+   page, its "menu locked" card, and the crew board header. */
+.flight-badge{display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border-radius:999px;font-size:14px;font-weight:800;}
+.flight-badge-shortHaul{background:#fff2d9;color:#9a6a00;}
+.flight-badge-mediumHaul{background:var(--economy-tint);color:var(--economy);}
+.flight-badge-longHaul{background:#e7e2fb;color:#5b45c7;}
 
 .seat.has-prefs::after{
   content:'';position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;

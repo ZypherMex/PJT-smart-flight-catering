@@ -13,6 +13,7 @@ const {
   deleteOrder,
 } = require('../models/orderModel');
 const { emitOrderUpserted, emitOrderDeleted } = require('../realtime/socket');
+const { getFlightSettings } = require('../models/flightSettingsModel');
 const { MAX_CONDITIONS } = require('../config');
 
 function parseOrderId(raw) {
@@ -34,18 +35,22 @@ function parseConditionIds(raw) {
 // ----- Passenger-facing -----
 
 function getPortalMenuHandler(req, res) {
-  const { seat, haul } = req.query;
+  const { seat } = req.query;
   if (typeof seat !== 'string' || !seat) throw new HttpError(400, '"seat" is required');
   if (!seatExists(seat)) throw new HttpError(404, `Unknown seat: ${seat}`);
 
   const conditionIds = parseConditionIds(req.query.conditions);
+  // The flight's haul length is an admin setting now, not a passenger choice
+  // (there is only ever one flight live at a time) — never read from the
+  // request, same principle as cabin class being derived from the seat.
+  const { haulLength } = getFlightSettings();
 
   // A passenger editing their own order must not have their current picks
   // counted against the stock they are about to re-select.
   const own = getOrderBySeat(seat);
   const excludeOrderId = own && verifyOrderToken(seat, req.get('x-order-token')) ? own.id : null;
 
-  res.json(getPortalMenu(seat, haul, conditionIds, excludeOrderId));
+  res.json(getPortalMenu(seat, haulLength, conditionIds, excludeOrderId));
 }
 
 function placeOrderHandler(req, res) {
@@ -55,10 +60,15 @@ function placeOrderHandler(req, res) {
   }
   if (typeof body.seatId !== 'string' || !body.seatId) throw new HttpError(400, '"seatId" is required');
 
+  const { haulLength, menuLocked } = getFlightSettings();
+  if (menuLocked) {
+    throw new HttpError(403, 'The menu is not open yet. Please check back shortly.', { code: 'menu_locked' });
+  }
+
   const result = placeOrUpdateOrder({
     seatId: body.seatId,
     passengerName: body.passengerName,
-    haulLength: body.haulLength,
+    haulLength,
     conditionIds: body.conditions === undefined ? [] : body.conditions,
     selections: body.selections,
     token: req.get('x-order-token'),

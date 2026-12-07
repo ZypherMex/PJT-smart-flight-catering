@@ -36,8 +36,29 @@
     <div class="ad-tabs" role="tablist">
       <button type="button" class="ad-tab is-active" role="tab" data-tab="meals">Meals</button>
       <button type="button" class="ad-tab" role="tab" data-tab="rules">Health rules</button>
+      <button type="button" class="ad-tab" role="tab" data-tab="flight">Flight</button>
       <button type="button" class="ad-tab" role="tab" data-tab="reports">Reports</button>
     </div>
+
+    <!-- ===== Flight ===== -->
+    <section id="tab-flight" hidden>
+      <p class="ad-intro">This system represents one flight at a time. Its haul length and menu visibility apply to every passenger right now &mdash; changes take effect live, with no reload needed on their end.</p>
+
+      <h3 class="ad-group-title">Flight type</h3>
+      <div class="ad-haul-picker" id="haulPicker">
+        <button type="button" class="ad-btn" data-haul="shortHaul">Short haul</button>
+        <button type="button" class="ad-btn" data-haul="mediumHaul">Medium haul</button>
+        <button type="button" class="ad-btn" data-haul="longHaul">Long haul</button>
+      </div>
+
+      <h3 class="ad-group-title">Menu for passengers</h3>
+      <label class="ad-switch" title="Passengers can see and order from the menu">
+        <input type="checkbox" id="menuLockToggle">
+        <span class="ad-switch-track"></span>
+        <em id="menuLockLabel">Open</em>
+      </label>
+      <p class="ad-note" id="flightStatusNote"></p>
+    </section>
 
     <!-- ===== Meals ===== -->
     <section id="tab-meals">

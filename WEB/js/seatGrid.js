@@ -102,6 +102,63 @@ export function renderSeatMap(gridConfig, seats, onSeatClick) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSeatMapToViewport); // text width can change once fonts load
 }
 
+// ---------------------------------------------------------------------------
+// Vertical ("plane from above") layout — order.html's mobile seat picker.
+// Rows stack top-to-bottom, nose cabin first, each row a left-to-right strip
+// of seats. This is the transpose of the horizontal layout above: same grid
+// data, same padding/template logic (tallestRowShape/padRowToTemplate reused
+// as-is), just laid out along the other axis. Deliberately never auto-shrinks
+// seats to fit — the widest Economy rows pan horizontally within their own
+// bounded container instead, so seats stay a genuinely tappable fixed size.
+// ---------------------------------------------------------------------------
+
+function renderVerticalRow(cabin, rowConfig, template, prefsBySeatId) {
+  const paddedGroups = padRowToTemplate(template, rowConfig.groups);
+  let seatsHtml = '<div class="vmap-seats">';
+  paddedGroups.forEach((group, i) => {
+    group.forEach((letter) => {
+      if (letter === null) {
+        seatsHtml += `<div class="seat-placeholder cabin-${cabin.key}" aria-hidden="true"></div>`;
+        return;
+      }
+      const seatId = `${rowConfig.row}${letter}`;
+      const hasPrefs = prefsBySeatId.get(seatId) ? ' has-prefs' : '';
+      seatsHtml += `<button type="button" class="seat cabin-${cabin.key}${hasPrefs}" data-seat="${seatId}" data-cabin="${cabin.key}" title="${seatId} — ${cabin.name} Class">${letter}</button>`;
+    });
+    if (i < paddedGroups.length - 1) seatsHtml += '<div class="vmap-aisle"></div>';
+  });
+  seatsHtml += '</div>';
+  return `<div class="vmap-row"><div class="vmap-row-num">${rowConfig.row}</div>${seatsHtml}</div>`;
+}
+
+function renderVerticalCabin(cabin, prefsBySeatId) {
+  const template = tallestRowShape(cabin);
+  const rowsHtml = cabin.rows.map((row) => renderVerticalRow(cabin, row, template, prefsBySeatId)).join('');
+  return `<section class="vmap-cabin vmap-cabin-${cabin.key}">
+    <div class="vmap-cabin-header"><h2>${cabin.name} Class</h2><span class="seat-count">${cabinSeatCount(cabin)} seats &middot; rows ${cabin.rowStart}-${cabin.rowEnd}</span></div>
+    <div class="vmap-rows">${rowsHtml}</div>
+  </section>`;
+}
+
+// containerId lets a page keep this layout separate from the horizontal one
+// above (order.html renders both, CSS media queries show exactly one).
+export function renderVerticalSeatMap(gridConfig, seats, onSeatClick, containerId = 'seatmapVertical') {
+  const prefsBySeatId = new Map(seats.map((s) => [s.seatId, !!s.hasPreferences]));
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const html = gridConfig.cabins
+    .map((cabin, idx) => renderVerticalCabin(cabin, prefsBySeatId) + (idx < gridConfig.cabins.length - 1 ? '<div class="vmap-cabin-gap"></div>' : ''))
+    .join('');
+  container.innerHTML = `<div class="vmap-plane">${html}</div>`;
+
+  container.addEventListener('click', (e) => {
+    const btn = e.target.closest('.seat');
+    if (!btn) return;
+    onSeatClick(btn.getAttribute('data-seat'), btn.getAttribute('data-cabin'));
+  });
+}
+
 export function highlightSelectedSeat(seatId) {
   document.querySelectorAll('.seat').forEach((btn) => {
     btn.classList.toggle('selected', btn.getAttribute('data-seat') === seatId);

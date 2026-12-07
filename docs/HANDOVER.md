@@ -39,7 +39,7 @@ Origin (ASSUMPTION, medium confidence): the project started as a university/port
 | Area | Feature | Status |
 |---|---|---|
 | Entry | Role selector (Customer / Cabin Crew with 6-digit passkey) | Done |
-| Passenger | Order page: seat, optional name, flight length, condition chips (max 5), 5 category menus with photos, blocked/sold-out explanations, Place Order, live status card, edit while pending, restore on reload | Done |
+| Passenger | Order page: seat, optional name, read-only flight-type badge (admin-set, no longer a passenger choice), condition chips (max 5), 5 category menus with photos, blocked/sold-out explanations, Place Order, live status card, edit while pending, restore on reload, "menu locked" card when the admin hasn't opened ordering yet | Done |
 | Passenger | AI "Suggest meals for me" (uses only declared conditions; filters to orderable dishes) | Done (needs AI key; degrades cleanly without) |
 | Passenger | Visual seat picker (aircraft map opens the order page for the tapped seat) | Done |
 | Crew | Live order board: search, class/condition/status filters, seat sort, one-tap status advance + dropdown, release seat | Done |
@@ -277,8 +277,10 @@ Auth legend: **Public**, **Crew** (`Authorization: Bearer <crew token>`), **Owne
 | GET/PUT `/api/seats/:seatId/preferences` | Crew | Saved conditions and extras |
 | POST `/api/seats/randomize-preferences` | Crew | Demo tool: overwrites all seats' prefs |
 | GET `/api/health-conditions` | Public | `{maxConditions, conditions[]}` active only |
-| GET `/api/portal/menu?seat=&haul=&conditions=` | Public | Menu by category with `conflicts`, `soldOut`, `remaining` |
-| POST `/api/orders` | Public, 60/min/IP (`ORDER_RATE_LIMIT`) | Place/edit. Body `{seatId, passengerName?, haulLength, conditions[], selections{category:id\|null}}`. 201 new + `token`; 200 edit. 400/403/404/409/422 |
+| GET `/api/portal/menu?seat=&conditions=` | Public | Menu by category with `conflicts`, `soldOut`, `remaining`. Haul length comes from `flight_settings`, not the query string |
+| POST `/api/orders` | Public, 60/min/IP (`ORDER_RATE_LIMIT`) | Place/edit. Body `{seatId, passengerName?, conditions[], selections{category:id\|null}}` — haul length is the flight's current setting, not part of the body. 201 new + `token`; 200 edit. 400/403/404/409/422; 403 `menu_locked` if the admin has locked the menu |
+| GET `/api/flight-settings` | Public | `{haulLength, menuLocked}` for the one flight this system represents |
+| PUT `/api/flight-settings` | Crew | `{haulLength?, menuLocked?}` — broadcasts `menu:changed` so every open page updates live |
 | GET `/api/orders/seat/:seatId` | Owner | The caller's own order |
 | GET `/api/orders` | Crew | List; query `search,classType,status,condition` |
 | PATCH `/api/orders/:id/status` | Crew | `{status}` |
@@ -514,7 +516,7 @@ Verdict: ready for a **supervised demo or pilot on an isolated network**; not re
 | ID | Debt | Impact | Effort | Suggested fix |
 |---|---|---|---|---|
 | TD-01 | No "flight" concept: orders aren't tied to a flight; reports are all-time; resetting for a new flight means releasing orders one by one | High | M | Add `flights` table, `flight_id` on orders, "end flight" archive, flight-level haul |
-| TD-02 | **Flight length is chosen by the passenger**, so someone could order from a long-haul menu on a short flight | High | S-M | Make haul/time a crew-set flight property; ignore client value |
+| TD-02 | ~~Flight length is chosen by the passenger~~ — **Resolved**: haul length is now an admin-set property of the one flight the system represents (`flight_settings` table, admin's "Flight" tab), derived server-side on every request; the client can no longer supply it. A menu lock/unlock (admin-controlled, with an "available soon" card for passengers) was added alongside it | &mdash; | &mdash; | Done |
 | TD-03 | `seat_preferences` has 13 dead boolean columns and duplicate state with `seat_conditions` (dual-write on each order) | Medium | M | Drop unused columns via a rebuild migration; single source |
 | TD-04 | Legacy pieces still present: `menu_items`-based Dining page, `meal_choice` fields, `getFlatMenu`, randomize tool (itself still backed by `diningMatrix.js`, which is kept for that reason). The unused `/api/dining-matrix` route and its controller were removed in the project-structure tidy-up | Low | S | Remove or move the rest behind a "demo tools" flag |
 | TD-05 | No automated tests | High | M | See section 16 |
@@ -546,7 +548,7 @@ Verdict: ready for a **supervised demo or pilot on an isolated network**; not re
 5. Commit a test suite from the verified scenarios; add CI (GitLab or GitHub Actions) running tests + `npm audit`.
 
 **Next**
-6. Flight entity, crew-set haul, end-of-flight archive (TD-01, TD-02).
+6. Flight entity, end-of-flight archive (TD-01) — crew-set haul itself is done (TD-02).
 7. Per-user accounts, roles, audit log (TD-06, TD-07); `helmet` + CSP (S-04).
 8. Remove legacy code and dead columns (TD-03, TD-04).
 9. Backups: include uploads, schedule, retention (TD-09). Monitoring and structured logging.

@@ -8,6 +8,7 @@ const { buildDriver } = require('./support/driver');
 const { click, type, visible, waitCount, textOf } = require('./support/elements');
 const db = require('../shared/db');
 const ports = require('./support/ports');
+const { setFlightHaul } = require('./support/flightSettings');
 
 let server;
 let driver;
@@ -19,6 +20,9 @@ before(async () => {
   // of the right origin to resolve against — the browser otherwise starts on
   // about:blank, where a relative URL has nothing to resolve relative to.
   await driver.get(`${server.baseUrl}/index.html`);
+  // Row 16 needs a specific long-haul dish; haul length is a flight-wide admin
+  // setting now, not something this request can choose for itself.
+  await setFlightHaul(driver, server.baseUrl, 'longHaul');
 });
 
 after(async () => {
@@ -37,13 +41,14 @@ test('row 16: the server rejects a conflicting dish even if the UI is bypassed',
   const eggDish = db.menuItem(server.dbPath, 'Kale and Spinach Frittata', 'Business', 'longHaul');
 
   const result = await driver.executeAsyncScript(
-    (seatId, haul, condition, itemId, dishName, done) => {
+    (seatId, condition, itemId, dishName, done) => {
+      // No haulLength here — it's a flight-wide admin setting now (set to
+      // longHaul in before(), above), not something a request can choose.
       fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           seatId,
-          haulLength: haul,
           conditions: [condition],
           selections: { [dishName]: itemId },
         }),
@@ -52,7 +57,6 @@ test('row 16: the server rejects a conflicting dish even if the UI is bypassed',
         .catch((err) => done({ status: 0, error: String(err) }));
     },
     seat,
-    'longHaul',
     'egg_allergy',
     eggDish.id,
     'breakfast'

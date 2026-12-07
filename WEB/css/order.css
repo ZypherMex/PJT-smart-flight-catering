@@ -11,7 +11,9 @@
 .op-header h1{margin:4px 0 8px;font-size:28px;font-weight:800;letter-spacing:-.01em;line-height:1.1;}
 .op-header p{margin:0;color:#d8d2c6;font-size:14px;line-height:1.55;max-width:520px;}
 
-.op-main{max-width:760px;margin:0 auto;padding:18px 16px 150px;}
+/* 1000px rather than a tight reading width: the seat picker needs real room
+   to be the dominant, easy-to-tap element the page is meant to lead with. */
+.op-main{max-width:1000px;margin:0 auto;padding:18px 16px 150px;}
 .op-card{background:var(--card-bg);border:1px solid var(--border);border-radius:16px;box-shadow:var(--shadow);padding:18px;margin-bottom:16px;}
 .op-card h2{margin:0 0 4px;font-size:17px;font-weight:800;}
 .op-sub{margin:0 0 14px;color:var(--muted);font-size:13px;line-height:1.5;}
@@ -32,22 +34,61 @@
 .op-btn-ghost{background:transparent;color:var(--text);border:1.5px solid var(--border);}
 .op-btn-small{min-height:42px;padding:0 16px;font-size:14px;font-weight:700;}
 
-.op-seatpicker{margin-bottom:14px;}
-.op-seatpicker-viewport{margin-bottom:12px;}
+.op-seatpicker{margin-bottom:12px;}
 .op-seatpicker-viewport .seat{cursor:pointer;}
-.op-seatpicker-qr{display:flex;align-items:center;justify-content:center;gap:12px;}
-.op-seatpicker-qr img{display:block;border-radius:10px;border:1px solid var(--border-soft);background:#fff;padding:6px;}
-.op-seatpicker-qr-label{margin:0;color:var(--muted);font-size:12.5px;font-weight:600;line-height:1.4;}
+
+/* Desktop/tablet (>=768px): the existing wide, scaled-to-fit horizontal map.
+   Phone (<768px): a dedicated top-to-bottom layout instead of a shrunk-down
+   copy of the wide one — see the vmap-* rules below. Exactly one of the two
+   is ever visible; which one is a CSS media query, not a JS resize dance. */
+.op-seatpicker-horizontal{display:none;}
+
+.op-seatpicker-vertical{
+  display:block;
+  overflow-x:auto; /* the widest Economy rows pan within this box; the page itself never scrolls sideways */
+  -webkit-overflow-scrolling:touch;
+  border:1px solid var(--border-soft);
+  border-radius:14px;
+  background:var(--surface-2);
+  padding:14px 10px;
+}
+.vmap-plane{display:flex;flex-direction:column;gap:4px;width:max-content;min-width:100%;}
+.vmap-cabin-gap{border-top:2px dashed var(--border);margin:10px 2px;}
+.vmap-cabin-header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 8px;white-space:nowrap;}
+.vmap-cabin-header h2{margin:0;font-size:14px;font-weight:700;}
+.vmap-cabin-first .vmap-cabin-header h2{color:var(--accent-text);}
+.vmap-cabin-business .vmap-cabin-header h2{color:var(--business);}
+.vmap-cabin-economy .vmap-cabin-header h2{color:var(--economy);}
+.vmap-rows{display:flex;flex-direction:column;gap:6px;}
+.vmap-row{display:flex;align-items:center;gap:8px;}
+.vmap-row-num{flex:0 0 18px;font-size:10px;color:var(--muted);font-weight:700;text-align:center;}
+.vmap-seats{display:flex;align-items:center;gap:4px;}
+.vmap-aisle{width:14px;flex:0 0 auto;}
+/* Fixed, deliberately touch-friendly sizes — never scaled down to fit. */
+.vmap-cabin-first .seat,.vmap-cabin-first .seat-placeholder{width:46px;height:40px;font-size:13px;}
+.vmap-cabin-business .seat,.vmap-cabin-business .seat-placeholder{width:42px;height:38px;font-size:12px;}
+.vmap-cabin-economy .seat,.vmap-cabin-economy .seat-placeholder{width:34px;height:32px;font-size:11px;}
+.op-seatpicker-vertical .seat:active{transform:scale(.92);}
+
+/* The QR is a secondary, small escape hatch now, not a competing focal point. */
+.op-seatpicker-qr{
+  display:flex;align-items:center;gap:10px;margin:12px 0 16px;
+  padding:7px 12px;background:var(--surface-2);border:1px solid var(--border-soft);border-radius:10px;
+}
+.op-seatpicker-qr img{display:block;flex:0 0 auto;border-radius:6px;border:1px solid var(--border-soft);background:#fff;padding:3px;}
+.op-seatpicker-qr-label{margin:0;color:var(--muted);font-size:12px;font-weight:600;line-height:1.4;}
+
 .op-seatpicker-or{text-align:center;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.04em;margin:4px 0 14px;}
 
 .op-seat-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
 .op-seat-id{font-size:26px;font-weight:800;margin-bottom:6px;}
 .op-seat-name{margin-left:10px;color:var(--muted);font-size:14px;font-weight:600;}
 
-.op-segmented{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
-.op-segmented button{min-height:50px;border:1.5px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;}
-.op-segmented button.is-active{background:var(--emirates-red);border-color:var(--emirates-red);color:#fff;}
-.op-segmented button:disabled{opacity:.5;cursor:not-allowed;}
+/* .flight-badge itself lives in style.css — shared with crew.html. */
+
+#menuLockedCard{text-align:center;padding:32px 20px;}
+#menuLockedCard h2{margin:6px 0 8px;}
+#menuLockedCard .op-btn{margin-top:14px;}
 
 .op-chip-group{margin-bottom:14px;}
 .op-chip-title{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
@@ -122,9 +163,33 @@
   .op-meal-grid{grid-template-columns:repeat(3,1fr);}
   .op-header h1{font-size:34px;}
   .op-steps li{font-size:12px;}
-  .op-seatpicker{display:flex;align-items:flex-start;gap:16px;}
-  .op-seatpicker-viewport{flex:1 1 auto;margin-bottom:0;}
-  .op-seatpicker-qr{flex:0 0 auto;flex-direction:column;}
+}
+
+/* The seat-picker orientation switch: tablet and up gets the wide horizontal
+   map (same breakpoint philosophy as everywhere else — phone vs. everything
+   bigger), phone gets the vertical plane-from-above layout. */
+@media (min-width:768px){
+  .op-seatpicker-horizontal{display:block;}
+  .op-seatpicker-vertical{display:none;}
+
+  /* The seat map's own card breaks out past the order form's narrower reading
+     width — matching a350.html's own (1280px) seat map, which is the whole
+     reason it reads as properly sized there and cramped here otherwise. The
+     rest of the order form (conditions, AI, menu) stays at op-main's width;
+     only this one card opts out. Standard full-bleed-from-a-centered-parent
+     trick: op-main is itself centered, so 50% of this card's own (100vw)
+     width minus 50vw reliably cancels op-main's offset, however wide it is. */
+  #seatCard{
+    width:100vw;
+    max-width:1280px;
+    margin-left:calc(50% - 50vw);
+    margin-right:calc(50% - 50vw);
+    box-sizing:border-box;
+  }
+  /* ...but the typed-entry fallback and the post-pick summary stay a normal,
+     comfortable reading width — only the map itself needed the extra room. */
+  .op-seatform-narrow{max-width:460px;margin:0 auto;}
+  .op-seat-summary{max-width:600px;margin:0 auto;}
 }
 
 /* AI meal suggestions */

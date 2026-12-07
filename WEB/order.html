@@ -37,27 +37,33 @@
         <p class="op-sub">Tap your seat on the map below, or scan the code to order from your own phone instead.</p>
 
         <div class="op-seatpicker">
-          <div class="seatmap-viewport op-seatpicker-viewport">
-            <div class="seatmap-scale" id="seatmap"><div class="panel-placeholder">Loading seat map&hellip;</div></div>
+          <div class="op-seatpicker-horizontal">
+            <div class="seatmap-viewport op-seatpicker-viewport">
+              <div class="seatmap-scale" id="seatmap"><div class="panel-placeholder">Loading seat map&hellip;</div></div>
+            </div>
           </div>
-          <div class="op-seatpicker-qr">
-            <img id="seatPickerQr" width="132" height="132" alt="QR code that opens this ordering page">
-            <p class="op-seatpicker-qr-label">Scan to order<br>from your phone</p>
-          </div>
+          <div class="op-seatpicker-vertical" id="seatmapVertical"><div class="panel-placeholder">Loading seat map&hellip;</div></div>
         </div>
 
-        <p class="op-seatpicker-or">&mdash; or enter your seat number &mdash;</p>
-        <p class="op-sub">The seat number is printed above your seat, for example <strong>12A</strong>.</p>
-        <div class="op-field">
-          <label for="seatInput">Seat number</label>
-          <input class="op-input" id="seatInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="12A">
+        <div class="op-seatpicker-qr">
+          <img id="seatPickerQr" width="52" height="52" alt="QR code that opens this ordering page">
+          <span class="op-seatpicker-qr-label">Prefer your own phone? Scan to order there instead.</span>
         </div>
-        <div class="op-field">
-          <label for="nameInput">Name <span class="op-optional">(optional)</span></label>
-          <input class="op-input" id="nameInput" type="text" autocomplete="given-name" maxlength="60" placeholder="So the crew can greet you">
+
+        <div class="op-seatform-narrow">
+          <p class="op-seatpicker-or">&mdash; or enter your seat number &mdash;</p>
+          <p class="op-sub">The seat number is printed above your seat, for example <strong>12A</strong>.</p>
+          <div class="op-field">
+            <label for="seatInput">Seat number</label>
+            <input class="op-input" id="seatInput" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" maxlength="4" placeholder="12A">
+          </div>
+          <div class="op-field">
+            <label for="nameInput">Name <span class="op-optional">(optional)</span></label>
+            <input class="op-input" id="nameInput" type="text" autocomplete="given-name" maxlength="60" placeholder="So the crew can greet you">
+          </div>
+          <div class="op-error" id="seatError" hidden></div>
+          <button type="button" class="op-btn op-btn-block" id="seatContinue">Continue</button>
         </div>
-        <div class="op-error" id="seatError" hidden></div>
-        <button type="button" class="op-btn op-btn-block" id="seatContinue">Continue</button>
       </div>
       <div class="op-seat-summary" id="seatSummary" hidden></div>
     </section>
@@ -66,13 +72,11 @@
 
       <section class="op-card" id="flightCard">
         <h2>Your flight</h2>
-        <p class="op-sub">The menu changes with the length of your flight.</p>
-        <div class="op-segmented" id="haulControl" role="group" aria-label="Flight length">
-          <button type="button" data-haul="shortHaul">Short haul</button>
-          <button type="button" data-haul="mediumHaul">Medium haul</button>
-          <button type="button" data-haul="longHaul">Long haul</button>
-        </div>
+        <p class="op-sub">Set by the cabin crew for this flight.</p>
+        <div id="flightBadge"></div>
       </section>
+
+      <section class="op-card" id="menuLockedCard" hidden></section>
 
       <section class="op-card" id="conditionsCard">
         <h2>Health conditions</h2>

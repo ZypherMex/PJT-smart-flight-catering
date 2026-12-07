@@ -1,8 +1,8 @@
 import { escapeHtml } from './util.js';
-import { ApiError, getHealthConditions, getSeatInfo, getPortalMenu, placeOrder, getMyOrder } from './orderApi.js';
+import { ApiError, getHealthConditions, getSeatInfo, getPortalMenu, placeOrder, getMyOrder, getFlightSettings } from './orderApi.js';
 import { recommendMeal } from './recommendApi.js';
 import { getGridConfig, getAllSeats } from './api.js';
-import { renderSeatMap } from './seatGrid.js';
+import { renderSeatMap, renderVerticalSeatMap } from './seatGrid.js';
 
 const CATEGORY_LABELS = {
   snack: 'Snack',
@@ -33,6 +33,8 @@ const STATUS_TEXT = {
   completed: 'This order is complete. Enjoy your flight!',
 };
 const LOW_STOCK_THRESHOLD = 3;
+const HAUL_LABELS = { shortHaul: 'Short-Haul', mediumHaul: 'Medium-Haul', longHaul: 'Long-Haul' };
+const HAUL_ICONS = { shortHaul: '☀️', mediumHaul: '⛅', longHaul: '🌙' };
 
 const $ = (id) => document.getElementById(id);
 
@@ -55,7 +57,9 @@ const state = {
   seatId: null,
   seat: null,
   name: '',
-  haul: 'shortHaul',
+  haul: 'shortHaul', // always the flight's admin-set value — see refreshFlightSettings()
+  menuLocked: false,
+  menuVisible: true, // optimistic default so there's no flash of "locked" before the first fetch resolves
   conditions: new Set(),
   selections: emptySelections(),
   menu: null,
@@ -125,13 +129,71 @@ function renderSeat() {
   $('changeSeatBtn').addEventListener('click', onChangeSeat);
 }
 
-function renderHaul() {
-  document.querySelectorAll('#haulControl [data-haul]').forEach((button) => {
-    const active = button.getAttribute('data-haul') === state.haul;
-    button.classList.toggle('is-active', active);
-    button.setAttribute('aria-pressed', String(active));
-    button.disabled = isLocked();
-  });
+// The flight's haul length is an admin setting, shown read-only — there is
+// only ever one flight live at a time, so this isn't a passenger choice.
+function flightBadgeHtml() {
+  return `<span class="flight-badge flight-badge-${state.haul}">${HAUL_ICONS[state.haul]} ${HAUL_LABELS[state.haul]}</span>`;
+}
+
+// Whether the real ordering UI shows, or the "menu locked" card does instead.
+// Three distinct situations share state.menuVisible === false: still locked
+// (plain "available soon", no button); and just unlocked while this page was
+// already open (a one-tap "Unlock Menu" transition, instead of the screen
+// silently changing under the passenger — see refreshFlightSettings()).
+function renderFlightState() {
+  $('flightBadge').innerHTML = flightBadgeHtml(); // shown regardless of lock state
+
+  const showLockedCard = !state.menuVisible;
+  $('menuLockedCard').hidden = !showLockedCard;
+  $('conditionsCard').hidden = showLockedCard;
+  $('aiCard').hidden = showLockedCard;
+  $('menuSection').hidden = showLockedCard;
+  if (!showLockedCard) return;
+
+  $('menuLockedCard').innerHTML = state.menuLocked
+    ? `<h2>In-Flight Menu Available Soon</h2>
+       <p class="op-sub">The cabin crew will open ordering shortly. This page updates on its own — no need to refresh.</p>`
+    : `<h2>The menu is now available</h2>
+       <p class="op-sub">Ordering has opened for this flight.</p>
+       <button type="button" class="op-btn op-btn-block" id="unlockMenuBtn">Unlock Menu</button>`;
+}
+
+function onUnlockMenuClick() {
+  state.menuVisible = true;
+  renderFlightState();
+  loadMenu();
+}
+
+// Fetched once at startup and kept current by the menu:changed socket event
+// (the same broadcast an admin availability/stock change already triggers).
+// Two changes in quick succession (e.g. an admin flips haul then locks, or a
+// test restoring a setting right after changing it) can have their fetches
+// resolve out of order — a later-sent response arriving after an earlier one
+// would silently revert state to a stale value. Same request-id guard loadMenu()
+// already uses for the identical reason.
+let flightRequestId = 0;
+async function refreshFlightSettings({ isLiveUpdate = false } = {}) {
+  const requestId = ++flightRequestId;
+  try {
+    const settings = await getFlightSettings();
+    if (requestId !== flightRequestId) return; // a newer refresh superseded this one
+    state.haul = settings.haulLength;
+    const wasLocked = state.menuLocked;
+    state.menuLocked = settings.menuLocked;
+
+    if (!isLiveUpdate) {
+      state.menuVisible = !state.menuLocked; // a fresh load just reflects reality, no transition needed
+    } else if (wasLocked && !state.menuLocked) {
+      state.menuVisible = false; // newly unlocked: offer the tap-to-reveal transition, don't swap silently
+    } else if (!wasLocked && state.menuLocked) {
+      state.menuVisible = false; // admin re-locked it: hide the menu immediately
+    }
+
+    renderFlightState();
+    if (isLiveUpdate && state.menuVisible) loadMenu(); // haul length may also have changed
+  } catch (err) {
+    // Keep whatever was last known — the rest of the page still basically works.
+  }
 }
 
 function renderConditions() {
@@ -305,7 +367,6 @@ function syncSelectionUI() {
 function applyLockState() {
   $('detailSections').classList.toggle('is-locked', isLocked());
   renderAi();
-  renderHaul();
   applyConditionCap();
 }
 
@@ -348,7 +409,8 @@ function renderActionBar() {
     bar.hidden = true;
     return;
   }
-  bar.hidden = false;
+  bar.hidden = !state.menuVisible;
+  if (bar.hidden) return;
   const count = pickCount();
   const button = $('placeOrderBtn');
   const locked = isLocked();
@@ -364,7 +426,7 @@ function renderActionBar() {
 
 function renderAll() {
   renderSeat();
-  renderHaul();
+  renderFlightState();
   renderConditions();
   renderMenu();
   renderAi();
@@ -406,7 +468,6 @@ async function loadMenu() {
   try {
     const menu = await getPortalMenu({
       seat: state.seatId,
-      haul: state.haul,
       conditions: [...state.conditions],
       token: state.token,
     });
@@ -537,22 +598,6 @@ function onConditionClick(event) {
   conditionTimer = setTimeout(loadMenu, 250);
 }
 
-function onHaulClick(event) {
-  const button = event.target.closest('[data-haul]');
-  if (!button || isLocked()) return;
-  const haul = button.getAttribute('data-haul');
-  if (haul === state.haul) return;
-
-  state.haul = haul;
-  state.ai = { loading: false, result: null, error: null };
-  renderAi();
-  state.selections = emptySelections(); // dishes are specific to a flight length
-  setNotices([{ type: 'info', text: 'Menu updated for your flight length — please choose again.' }]);
-  renderHaul();
-  loadMenu();
-  renderActionBar();
-}
-
 function onMealClick(event) {
   const card = event.target.closest('.op-meal');
   if (!card || isLocked()) return;
@@ -569,7 +614,7 @@ function buildOrderBody() {
   return {
     seatId: state.seatId,
     passengerName: state.name || undefined,
-    haulLength: state.haul,
+    // No haulLength here — the server derives it from the flight settings itself.
     conditions: [...state.conditions],
     selections: { ...state.selections },
   };
@@ -690,8 +735,10 @@ function connectSocket() {
     if (seatId === state.seatId) releaseOrder();
   });
 
-  // Staff changed availability/stock/meals — refresh what this passenger can pick.
-  socket.on('menu:changed', () => loadMenu());
+  // Staff changed availability/stock/meals, or the admin changed the flight's
+  // haul length or lock state — re-check both; refreshFlightSettings() reloads
+  // the menu itself when that's still appropriate (see its own logic).
+  socket.on('menu:changed', () => refreshFlightSettings({ isLiveUpdate: true }));
 }
 
 // ---------------------------------------------------------------------------
@@ -708,16 +755,23 @@ function renderSeatPickerQr() {
 
 // The same public, unauthenticated map used by a350.html's customer picker —
 // tapping a seat here does exactly what typing it and pressing Continue does.
+// Two layouts are rendered from the same data: a wide horizontal map for
+// tablet/desktop, and a top-to-bottom "plane from above" map for phones —
+// a CSS media query shows exactly one of them (see order.css).
 async function initSeatPicker() {
   renderSeatPickerQr();
   try {
     const [gridConfig, seats] = await Promise.all([getGridConfig(), getAllSeats()]);
-    renderSeatMap(gridConfig, seats, (seatId) => {
+    const onPick = (seatId) => {
       $('seatInput').value = seatId;
       submitSeat(seatId);
-    });
+    };
+    renderSeatMap(gridConfig, seats, onPick);
+    renderVerticalSeatMap(gridConfig, seats, onPick);
   } catch (err) {
-    $('seatmap').innerHTML = '<div class="panel-placeholder">Could not load the seat map. You can still enter your seat number below.</div>';
+    const failed = '<div class="panel-placeholder">Could not load the seat map. You can still enter your seat number below.</div>';
+    $('seatmap').innerHTML = failed;
+    $('seatmapVertical').innerHTML = failed;
   }
 }
 
@@ -729,7 +783,9 @@ function bindEvents() {
   $('nameInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') submitSeat($('seatInput').value);
   });
-  $('haulControl').addEventListener('click', onHaulClick);
+  $('menuLockedCard').addEventListener('click', (event) => {
+    if (event.target.closest('#unlockMenuBtn')) onUnlockMenuClick();
+  });
   $('conditionChips').addEventListener('click', onConditionClick);
   $('menuCategories').addEventListener('click', onMealClick);
   $('placeOrderBtn').addEventListener('click', onPlaceOrder);
@@ -747,6 +803,7 @@ async function init() {
     $('seatError').textContent = friendlyError(err);
     $('seatError').hidden = false;
   }
+  await refreshFlightSettings();
 
   connectSocket();
   initSeatPicker();
