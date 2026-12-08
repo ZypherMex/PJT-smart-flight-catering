@@ -515,3 +515,13 @@ Auth legend: **Public**, **Crew** (bearer token), **Owner** (`x-order-token`).
 | Legacy | `GET /api/menu/:class/:haul` (the read-only Dining page) |
 
 Status codes used: 400 bad input, 401 or 403 not allowed, 404 not found, 409 conflict (edit after preparing, delete a dish on an order), 422 health conflict, 429 rate limited, 502 AI failure, 503 AI not configured. The full table with request bodies is in `HANDOVER.md` section 9.
+
+## Menu rules (changed 2026-12-09)
+
+These replace any older description in this document.
+
+- First and Business share one menu; Economy has its own. Duplicate copies of a dish are shown once.
+- Flight length no longer limits dishes. The admin chooses which of breakfast, lunch and dinner are served; snacks and drinks are always offered.
+- Alcohol is blocked unless the passenger selects "Wine". Wine cannot be combined with Halal and does not count towards the condition limit.
+- Sodium tags are estimates from dish names and still need staff review.
+- AI suggestions return a ranked list with reasons, with no score or confidence value.

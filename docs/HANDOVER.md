@@ -601,3 +601,13 @@ Overall confidence that this document lets a new engineer continue immediately: 
 ## 22. Starting prompt for the next AI assistant
 
 > You are taking over "Smart Flight Catering", a Node.js/Express/SQLite/Socket.IO meal-ordering system for aircraft. Read `docs/HANDOVER.md` fully, then `README.md`. The code is in `API/` (backend) and `WEB/` (frontend, vanilla ES modules). It runs with `npm install && npm start`. Follow these rules: ask the owner before every git commit, never push, never commit `.env` or the database; write tests for anything you change; keep the passenger health-data privacy rules in section 8; check section 18 and 19 before choosing what to work on. First task suggestions: (1) turn the verified scenarios in section 16 into a committed test suite, (2) fix TD-02 (flight-level haul), (3) allergen tag review workflow (TD-17).
+
+## Menu rules (changed 2026-12-09)
+
+These replace any older description in this document.
+
+- First and Business share one menu; Economy has its own. Duplicate copies of a dish are shown once.
+- Flight length no longer limits dishes. The admin chooses which of breakfast, lunch and dinner are served; snacks and drinks are always offered.
+- Alcohol is blocked unless the passenger selects "Wine". Wine cannot be combined with Halal and does not count towards the condition limit.
+- Sodium tags are estimates from dish names and still need staff review.
+- AI suggestions return a ranked list with reasons, with no score or confidence value.

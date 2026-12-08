@@ -58,6 +58,14 @@ Your job is to rank available menu items based on:
 
 Health and safety overrides passenger preferences.
 
+"Wine" in healthConditions means the passenger is happy to be offered wine.
+
+Base every reason only on the dish name and description given. Do not state
+nutritional facts they do not contain, and do not give scores or percentages.
+Never say or imply that a dish is healthy for, helps, manages or is safe for a
+health condition: unsuitable dishes were already removed by the system, and you
+have no nutrition data.
+
 Return only valid JSON.
 
 Never include markdown.
@@ -67,10 +75,9 @@ Never recommend menu items not present in availableMenu.
 Respond with exactly this JSON shape and nothing else:
 {
   "recommendedMeals": [
-    { "mealId": <number>, "mealName": "<string>", "score": <0-100 number>, "reason": "<string>" }
+    { "mealId": <number>, "mealName": "<string>", "reason": "<string>" }
   ],
-  "summary": "<string>",
-  "confidence": <0-100 number>
+  "summary": "<string>"
 }
 Return at most the top 3 recommended meals, ordered best first.`;
 
@@ -140,10 +147,10 @@ async function getMealRecommendation({ flightClass, haulLength, healthConditions
 
   const recommendedMeals = filterToAvailableMenu(parsed.recommendedMeals, availableMenu);
 
+  // Only these fields go to the passenger: any score the model adds anyway is dropped.
   return {
-    recommendedMeals,
+    recommendedMeals: recommendedMeals.map(({ mealId, mealName, reason }) => ({ mealId, mealName, reason })),
     summary: parsed.summary || '',
-    confidence: typeof parsed.confidence === 'number' ? parsed.confidence : null,
   };
 }
 

@@ -137,7 +137,7 @@ function randomizeAllPreferences(haul, time) {
   if (!TIME_WINDOWS.includes(time)) throw new Error(`Invalid time: ${time}`);
 
   const seats = getAllSeatsWithPreferenceFlag();
-  const conditions = listConditions();
+  const conditions = listConditions().filter((condition) => condition.id !== 'wine');
 
   const randomizeAll = db.transaction(() => {
     for (const seat of seats) {

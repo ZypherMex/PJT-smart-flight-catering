@@ -6,7 +6,7 @@ const { buildDriver } = require('./support/driver');
 const { click, type, visible, textOf, waitText, waitCount, count, freshVisit, isStale } = require('./support/elements');
 const db = require('../shared/db');
 const ports = require('./support/ports');
-const { setFlightHaul } = require('./support/flightSettings');
+const { setFlightHaul, setMealServices } = require('./support/flightSettings');
 
 let server;
 let driver;
@@ -74,16 +74,14 @@ test('row 7: a valid seat shows its cabin class, which is locked not chosen', as
 });
 
 // Row 8: the admin changing the flight type updates the open page's menu live
-test('row 8: the admin changing the flight type changes which dishes are offered', async () => {
-  await waitCount(driver, '.op-meal', (n) => n > 0);
-  const before = await count(driver, '.op-meal');
-  await setFlightHaul(driver, server.baseUrl, 'longHaul');
-  await driver.sleep(400); // the server's menu:changed broadcast reaches the open page
-  await waitCount(driver, '.op-meal', (n) => n > 0);
-  const after = await count(driver, '.op-meal');
-  assert.notEqual(before, after, 'long haul should offer a different number of dishes than short haul');
-  await setFlightHaul(driver, server.baseUrl, 'shortHaul'); // restore for the rest of this file's tests
-  await driver.sleep(400);
+test('row 8: the admin choosing which meals are served changes what is offered', async () => {
+  const lunch = '[data-category-section="lunch"]';
+  await waitCount(driver, lunch, (n) => n === 1);
+  await setMealServices(driver, server.baseUrl, ['breakfast']);
+  await waitCount(driver, lunch, (n) => n === 0);
+  await waitCount(driver, '[data-category-section="snack"]', (n) => n === 1); // snacks are always offered
+  await setMealServices(driver, server.baseUrl, ['breakfast', 'lunch', 'dinner']); // restore
+  await waitCount(driver, lunch, (n) => n === 1);
 });
 
 // Row 9: a declared condition blocks a matching dish with a reason
@@ -91,7 +89,8 @@ test('row 9: declaring egg allergy greys out an egg dish with its reason', async
   await click(driver, '[data-condition="egg_allergy"]');
   await driver.sleep(400);
   await waitCount(driver, '.op-meal.is-blocked', (n) => n > 0);
-  const blocked = await driver.findElement({ css: '.op-meal.is-blocked' });
+  // Wine is also greyed out by default, so look for the egg reason specifically.
+  const blocked = await driver.findElement({ xpath: "//*[contains(@class,'is-blocked')][contains(., 'Contains eggs')]" });
   assert.match(await blocked.getText(), /contains eggs/i);
   await click(driver, '[data-condition="egg_allergy"]'); // undo for later tests
   await driver.sleep(400);

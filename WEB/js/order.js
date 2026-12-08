@@ -190,14 +190,17 @@ async function refreshFlightSettings({ isLiveUpdate = false } = {}) {
     }
 
     renderFlightState();
-    if (isLiveUpdate && state.menuVisible) loadMenu(); // haul length may also have changed
+    if (isLiveUpdate && state.menuVisible) loadMenu(); // the meals served may also have changed
   } catch (err) {
     // Keep whatever was last known — the rest of the page still basically works.
   }
 }
 
+// "Wine" is a preference, so it does not use up one of the passenger's slots.
+const conditionCount = () => [...state.conditions].filter((id) => id !== 'wine').length;
+const EXCLUSIVE = { wine: 'halal', halal: 'wine' };
+
 function renderConditions() {
-  const max = state.health.maxConditions;
   const groups = {};
   for (const condition of state.health.conditions) {
     (groups[condition.group] ||= []).push(condition);
@@ -219,17 +222,16 @@ function renderConditions() {
     .join('');
 
   applyConditionCap();
-  $('conditionCounter').textContent = `${state.conditions.size} of ${max} selected.`;
 }
 
 function applyConditionCap() {
-  const atCap = state.conditions.size >= state.health.maxConditions;
+  const atCap = conditionCount() >= state.health.maxConditions;
   document.querySelectorAll('#conditionChips .op-chip').forEach((chip) => {
     const on = chip.classList.contains('is-on');
-    const disabled = isLocked() || (atCap && !on);
+    const disabled = isLocked() || (atCap && !on && chip.getAttribute('data-condition') !== 'wine');
     chip.disabled = disabled;
   });
-  $('conditionCounter').textContent = `${state.conditions.size} of ${state.health.maxConditions} selected.`;
+  $('conditionCounter').textContent = `${conditionCount()} of ${state.health.maxConditions} selected.`;
 }
 
 function renderAi() {
@@ -266,8 +268,8 @@ function renderAi() {
     ${result.summary ? `<p class="op-ai-summary">${escapeHtml(result.summary)}</p>` : ''}
     <div class="op-ai-list">${picks
       .map(
-        ({ meal, item }) => `<div class="op-ai-pick">
-          <div class="op-ai-head"><strong>${escapeHtml(item.name)}</strong><span class="badge badge-live">${Number(meal.score) || 0}% match</span></div>
+        ({ meal, item }, index) => `<div class="op-ai-pick">
+          <div class="op-ai-head"><strong>${escapeHtml(item.name)}</strong><span class="badge badge-live">${index === 0 ? 'Top pick' : `Option ${index + 1}`}</span></div>
           <div class="op-ai-cat">${CATEGORY_LABELS[item.category]}</div>
           <p>${escapeHtml(meal.reason)}</p>
           <button type="button" class="op-btn op-btn-small${chosen(item) ? ' op-btn-ghost' : ''}" data-ai-choose="${item.id}" ${isLocked() ? 'disabled' : ''}>${chosen(item) ? 'Chosen ✓' : 'Choose this'}</button>
@@ -582,8 +584,15 @@ function onConditionClick(event) {
 
   if (state.conditions.has(id)) {
     state.conditions.delete(id);
-  } else if (state.conditions.size < state.health.maxConditions) {
+  } else if (id === 'wine' || conditionCount() < state.health.maxConditions) {
     state.conditions.add(id);
+    // Wine and Halal cannot go together: choosing one clears the other.
+    const other = EXCLUSIVE[id];
+    if (other && state.conditions.delete(other)) {
+      const otherChip = $('conditionChips').querySelector(`[data-condition="${other}"]`);
+      otherChip?.classList.remove('is-on');
+      otherChip?.setAttribute('aria-pressed', 'false');
+    }
   } else {
     return;
   }

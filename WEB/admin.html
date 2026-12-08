@@ -42,7 +42,7 @@
 
     <!-- ===== Flight ===== -->
     <section id="tab-flight" hidden>
-      <p class="ad-intro">This system represents one flight at a time. Its haul length and menu visibility apply to every passenger right now &mdash; changes take effect live, with no reload needed on their end.</p>
+      <p class="ad-intro">This system represents one flight at a time. Its haul length, meals served and menu visibility apply to every passenger right now &mdash; changes take effect live, with no reload needed on their end.</p>
 
       <h3 class="ad-group-title">Flight type</h3>
       <div class="ad-haul-picker" id="haulPicker">
@@ -50,6 +50,14 @@
         <button type="button" class="ad-btn" data-haul="mediumHaul">Medium haul</button>
         <button type="button" class="ad-btn" data-haul="longHaul">Long haul</button>
       </div>
+
+      <h3 class="ad-group-title">Meals served on this flight</h3>
+      <div class="ad-haul-picker" id="mealServices">
+        <label><input type="checkbox" value="breakfast"> Breakfast</label>
+        <label><input type="checkbox" value="lunch"> Lunch</label>
+        <label><input type="checkbox" value="dinner"> Dinner</label>
+      </div>
+      <p class="ad-note">Snacks and drinks are always offered.</p>
 
       <h3 class="ad-group-title">Menu for passengers</h3>
       <label class="ad-switch" title="Passengers can see and order from the menu">

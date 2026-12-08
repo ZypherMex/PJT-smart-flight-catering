@@ -15,7 +15,7 @@ function updateFlightSettingsHandler(req, res) {
     throw new HttpError(400, '"menuLocked" must be true or false');
   }
 
-  const settings = updateFlightSettings({ haulLength: body.haulLength, menuLocked: body.menuLocked });
+  const settings = updateFlightSettings({ haulLength: body.haulLength, menuLocked: body.menuLocked, mealServices: body.mealServices });
   emitMenuChanged(); // every open passenger page re-checks the flight (haul + lock) and the menu
   res.json(settings);
 }

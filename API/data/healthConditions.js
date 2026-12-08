@@ -35,6 +35,8 @@ const BUILTIN_CONDITIONS = [
   { id: 'kidney_disease', label: 'Kidney disease', group: 'medicalConditions', forbids: ['high_sodium'] },
   { id: 'vegetarian_vegan', label: 'Vegetarian / vegan', group: 'other', forbids: ['meat', 'fish'] },
   { id: 'halal', label: 'Halal', group: 'other', forbids: ['pork', 'alcohol'] },
+  // An opt-in, not a restriction: alcohol stays blocked until this is chosen.
+  { id: 'wine', label: 'Wine', group: 'other', forbids: [] },
 ];
 
 // Keyword rules matched against "name + description". These are *inferred*
@@ -53,7 +55,7 @@ const TAG_RULES = {
   pork: /\bpork\b|bacon|\bham\b|pancetta/,
   alcohol: /champagne|\bwine\b|\bport\b/,
   high_sugar: /compote|jell(y|ies)|caramel|syrup|maamoul|waffle|mousse|ganache|chocolate/,
-  high_sodium: /bresaola|caviar|sausage|chipolata|rasher|cheese|pizza|\bpie\b|soy chilli|antipasti|zaatar/,
+  high_sodium: /kebab|kofta|soup|sandwich|noodle|marinad|paella|houmous|hummus|\bjus\b|bresaola|caviar|sausage|chipolata|rasher|cheese|pizza|\bpie\b|soy chilli|antipasti|zaatar/,
   high_fat: /cheese|cream|butter|beurre|\bpie\b|ganache|pizza|frangipane|waffle/,
 };
 

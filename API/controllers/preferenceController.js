@@ -30,6 +30,10 @@ function validatePreferencesBody(body) {
       }
       items.forEach((item) => selected.add(item));
     }
+    if (selected.has('Wine') && selected.has('Halal')) {
+      return 'Wine and Halal cannot be selected together';
+    }
+    selected.delete('Wine'); // a preference, so it does not count towards the limit
     if (selected.size > MAX_CONDITIONS) {
       return `You can select at most ${MAX_CONDITIONS} health conditions`;
     }

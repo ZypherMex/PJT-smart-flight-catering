@@ -5,8 +5,10 @@ const { thumbFor } = require('../utils/images');
 const { getSeat } = require('./seatModel');
 const { listConditions } = require('./healthConditionModel');
 const { getConflicts } = require('./compatibilityModel');
+const { listDishes } = require('./menuDishes');
+const { checkConditionChoice } = require('./healthConditionModel');
+const { getServedCategories } = require('./servedMeals');
 const { upsertPreferences } = require('./preferenceModel');
-const { MAX_CONDITIONS } = require('../config');
 
 const CATEGORIES = ['snack', 'breakfast', 'lunch', 'dinner', 'beverage'];
 const STATUSES = ['pending', 'preparing', 'prepared', 'delivered', 'completed'];
@@ -129,6 +131,27 @@ function isSoldOut(item, used) {
   return !item.isAvailable || (item.stockQty !== null && used >= item.stockQty);
 }
 
+// Conflicts from every stored copy of a dish, so a tag on any copy still counts.
+function dishConflicts(dish, conditionIds) {
+  const unique = new Map();
+  for (const id of dish.ids) {
+    for (const conflict of getConflicts(id, conditionIds)) {
+      unique.set(`${conflict.conditionId}|${conflict.tag}`, conflict);
+    }
+  }
+  return [...unique.values()];
+}
+
+// How many other orders already hold this dish (any copy of it).
+function usedCount(dish, excludeOrderId) {
+  return db
+    .prepare(
+      `SELECT COUNT(*) AS used FROM order_items
+       WHERE menu_item_id IN (${dish.ids.map(() => '?').join(', ')}) AND order_id IS NOT ?`
+    )
+    .get(...dish.ids, excludeOrderId).used;
+}
+
 function getPortalMenu(seatId, haulLength, conditionIds = [], excludeOrderId = null) {
   const seat = getSeat(seatId);
   if (!seat) throw new HttpError(404, `Unknown seat: ${seatId}`);
@@ -136,34 +159,26 @@ function getPortalMenu(seatId, haulLength, conditionIds = [], excludeOrderId = n
     throw new HttpError(400, `"haul" must be one of ${HAUL_LENGTHS.join(', ')}`);
   }
 
-  const rows = db
-    .prepare(
-      `SELECT mi.id, mi.name, mi.description, mi.dietary_tag AS dietaryTag, mi.image_url AS imageUrl,
-              mi.category, mi.is_available AS isAvailable, mi.stock_qty AS stockQty,
-              (SELECT COUNT(*) FROM order_items oi WHERE oi.menu_item_id = mi.id AND oi.order_id IS NOT ?) AS used
-       FROM menu_items mi
-       JOIN menu_sections ms ON ms.id = mi.section_id
-       WHERE ms.class_type = ? AND ms.haul_length = ? AND mi.category IS NOT NULL
-       ORDER BY ms.sort_order, mi.sort_order`
-    )
-    .all(excludeOrderId, seat.classType, haulLength);
-
-  const categories = CATEGORIES.map((category) => ({
+  const dishes = listDishes(seat.classType);
+  const categories = getServedCategories().map((category) => ({
     category,
-    items: rows
-      .filter((row) => row.category === category)
-      .map((row) => ({
-        id: row.id,
-        category: row.category,
-        name: row.name,
-        description: row.description,
-        dietaryTag: row.dietaryTag,
-        imageUrl: row.imageUrl,
-        thumbUrl: thumbFor(row.imageUrl),
-        soldOut: isSoldOut(row, row.used),
-        remaining: row.stockQty === null ? null : Math.max(0, row.stockQty - row.used),
-        conflicts: getConflicts(row.id, conditionIds),
-      })),
+    items: dishes
+      .filter((dish) => dish.category === category)
+      .map((dish) => {
+        const used = usedCount(dish, excludeOrderId);
+        return {
+          id: dish.id,
+          category: dish.category,
+          name: dish.name,
+          description: dish.description,
+          dietaryTag: dish.dietaryTag,
+          imageUrl: dish.imageUrl,
+          thumbUrl: thumbFor(dish.imageUrl),
+          soldOut: isSoldOut(dish, used),
+          remaining: dish.stockQty === null ? null : Math.max(0, dish.stockQty - used),
+          conflicts: dishConflicts(dish, conditionIds),
+        };
+      }),
   }));
 
   return { seat, haulLength, categories };
@@ -195,9 +210,7 @@ function validateInput(input, seat) {
   const activeConditions = new Map(listConditions().map((condition) => [condition.id, condition]));
   const unknown = uniqueConditionIds.find((id) => !activeConditions.has(id));
   if (unknown) throw new HttpError(400, `Unknown health condition: ${unknown}`);
-  if (uniqueConditionIds.length > MAX_CONDITIONS) {
-    throw new HttpError(400, `You can select at most ${MAX_CONDITIONS} health conditions`);
-  }
+  checkConditionChoice(uniqueConditionIds);
 
   if (typeof selections !== 'object' || selections === null || Array.isArray(selections)) {
     throw new HttpError(400, '"selections" must be an object of category -> meal id');
@@ -240,44 +253,40 @@ const placeTransaction = db.transaction((input) => {
 
   const problems = [];
   const resolved = [];
-  const usageStatement = db.prepare(
-    'SELECT COUNT(*) AS used FROM order_items WHERE menu_item_id = ? AND order_id IS NOT ?'
-  );
-  const itemStatement = db.prepare(
-    `SELECT mi.id, mi.name, mi.category, mi.is_available AS isAvailable, mi.stock_qty AS stockQty,
-            ms.class_type AS classType, ms.haul_length AS haulLength
-     FROM menu_items mi JOIN menu_sections ms ON ms.id = mi.section_id WHERE mi.id = ?`
-  );
   const conditionIds = conditions.map((condition) => condition.id);
+  const dishes = listDishes(seat.classType);
+  const served = new Set(getServedCategories());
 
   for (const { category, itemId } of picks) {
-    const item = itemStatement.get(itemId);
-    if (!item || item.classType !== seat.classType || item.haulLength !== haulLength) {
-      throw new HttpError(400, `Meal ${itemId} is not on the ${seat.classType} menu for this flight`);
+    const dish = dishes.find((candidate) => candidate.ids.includes(itemId));
+    if (!dish) {
+      throw new HttpError(400, `Meal ${itemId} is not on the ${seat.classType} menu`);
     }
-    if (item.category !== category) {
-      throw new HttpError(400, `${item.name} is not a ${category} item`);
+    if (dish.category !== category) {
+      throw new HttpError(400, `${dish.name} is not a ${category} item`);
+    }
+    if (!served.has(category)) {
+      throw new HttpError(400, `${category} is not being served on this flight`);
     }
 
-    const { used } = usageStatement.get(itemId, existing ? existing.id : null);
-    if (isSoldOut(item, used)) {
-      problems.push({ category, itemId, itemName: item.name, reason: 'sold_out', message: `${item.name} is no longer available.` });
+    if (isSoldOut(dish, usedCount(dish, existing ? existing.id : null))) {
+      problems.push({ category, itemId, itemName: dish.name, reason: 'sold_out', message: `${dish.name} is no longer available.` });
       continue;
     }
 
-    const conflicts = getConflicts(itemId, conditionIds);
+    const conflicts = dishConflicts(dish, conditionIds);
     if (conflicts.length) {
       problems.push({
         category,
         itemId,
-        itemName: item.name,
+        itemName: dish.name,
         reason: 'health_conflict',
         message: conflicts.map((conflict) => conflict.message).join(' '),
         conflicts,
       });
       continue;
     }
-    resolved.push({ category, itemId });
+    resolved.push({ category, itemId: dish.id });
   }
 
   if (problems.length) {

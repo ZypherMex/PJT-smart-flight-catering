@@ -8,17 +8,22 @@ import { errorText, toast, HAUL_LABELS } from './adminUi.js';
 
 const $ = (id) => document.getElementById(id);
 
-let settings = { haulLength: 'shortHaul', menuLocked: false };
+let settings = { haulLength: 'shortHaul', menuLocked: false, mealServices: [] };
+
+const mealBoxes = () => [...document.querySelectorAll('#mealServices input')];
 
 function render() {
   document.querySelectorAll('#haulPicker [data-haul]').forEach((button) => {
     button.classList.toggle('ad-btn-primary', button.dataset.haul === settings.haulLength);
   });
+  mealBoxes().forEach((box) => {
+    box.checked = settings.mealServices.includes(box.value);
+  });
   $('menuLockToggle').checked = !settings.menuLocked;
   $('menuLockLabel').textContent = settings.menuLocked ? 'Locked' : 'Open';
   $('flightStatusNote').textContent = settings.menuLocked
     ? 'Passengers see "In-Flight Menu Available Soon" and cannot place an order.'
-    : `Passengers can see and order the ${HAUL_LABELS[settings.haulLength].toLowerCase()} menu right now.`;
+    : `Passengers on this ${HAUL_LABELS[settings.haulLength].toLowerCase()} flight can see and order the menu right now.`;
 }
 
 async function update(body) {
@@ -36,6 +41,10 @@ export async function initFlight() {
   $('haulPicker').addEventListener('click', (event) => {
     const button = event.target.closest('[data-haul]');
     if (button && button.dataset.haul !== settings.haulLength) update({ haulLength: button.dataset.haul });
+  });
+
+  $('mealServices').addEventListener('change', () => {
+    update({ mealServices: mealBoxes().filter((box) => box.checked).map((box) => box.value) });
   });
 
   $('menuLockToggle').addEventListener('change', (event) => {

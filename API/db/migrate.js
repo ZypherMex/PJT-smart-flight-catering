@@ -30,6 +30,34 @@ function migrateOrderColumns() {
   addColumnIfMissing('orders', 'edit_token', 'TEXT');
 }
 
+function migrateFlightColumns() {
+  addColumnIfMissing('flight_settings', 'meal_services', "TEXT NOT NULL DEFAULT 'breakfast,lunch,dinner'");
+}
+
+// Databases created before the "Wine" choice existed get it added.
+function addWineCondition() {
+  db.prepare(
+    `INSERT OR IGNORE INTO health_conditions (id, label, group_name, sort_order, active, builtin)
+     VALUES ('wine', 'Wine', 'other', (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM health_conditions), 1, 1)`
+  ).run();
+}
+
+// The first sodium rules missed obviously salty dishes (a kebab was allowed with
+// high blood pressure). Adds the tag once, only to dishes staff have not reviewed.
+function retagSodiumOnce() {
+  if (db.prepare("SELECT 1 FROM meta WHERE name = 'sodium_retagged'").get()) return 0;
+  const items = db.prepare('SELECT id, name, description, icon FROM menu_items WHERE tags_reviewed = 0').all();
+  const insert = db.prepare("INSERT OR IGNORE INTO menu_item_tags (item_id, tag) VALUES (?, 'high_sodium')");
+  let added = 0;
+  db.transaction(() => {
+    for (const item of items) {
+      if (inferItemTags(item).includes('high_sodium')) added += insert.run(item.id).changes;
+    }
+    db.prepare("INSERT INTO meta (name, value) VALUES ('sodium_retagged', '1')").run();
+  })();
+  return added;
+}
+
 // Maps the menu's existing section names onto the five ordering categories.
 // Only fills rows with no category yet, so admin edits are never overwritten.
 function backfillMenuCategories() {
@@ -174,4 +202,7 @@ module.exports = {
   capSeatConditionsOnce,
   migrateMenuImagesToWebp,
   tagUnreviewedMenuItems,
+  migrateFlightColumns,
+  addWineCondition,
+  retagSodiumOnce,
 };

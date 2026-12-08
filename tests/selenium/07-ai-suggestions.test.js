@@ -88,7 +88,7 @@ test('row 34: "Suggest meals for me" shows suggestions drawn from the real menu'
 
   await click(driver, '#aiBtn');
   await waitText(driver, '#aiResult', /One good option for you/, 6000);
-  await waitText(driver, '#aiResult', /91% match/, 6000);
+  await waitText(driver, '#aiResult', /Top pick/, 6000);
   assert.match(await textOf(driver, '#aiResult'), new RegExp(snack.name));
 });
 

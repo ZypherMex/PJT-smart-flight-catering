@@ -61,7 +61,7 @@ test('row 34: "Suggest meals for me" shows suggestions drawn from the real menu'
 
   await page.click('#aiBtn');
   await expect(page.locator('#aiResult')).toContainText('One good option for you');
-  await expect(page.locator('#aiResult')).toContainText('91% match');
+  await expect(page.locator('#aiResult')).toContainText('Top pick');
   await expect(page.locator('#aiResult')).toContainText(snack.name);
 });
 

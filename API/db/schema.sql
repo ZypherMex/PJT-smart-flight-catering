@@ -133,5 +133,6 @@ CREATE TABLE IF NOT EXISTS flight_settings (
   id          INTEGER PRIMARY KEY CHECK(id = 1),
   haul_length TEXT NOT NULL DEFAULT 'shortHaul' CHECK(haul_length IN ('shortHaul','mediumHaul','longHaul')),
   menu_locked INTEGER NOT NULL DEFAULT 0,
+  meal_services TEXT NOT NULL DEFAULT 'breakfast,lunch,dinner',
   updated_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );

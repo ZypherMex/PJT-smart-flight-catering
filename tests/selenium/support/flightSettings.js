@@ -23,4 +23,24 @@ function setFlightHaul(driverRef, baseUrl, haulLength) {
   );
 }
 
-module.exports = { setFlightHaul };
+function setMealServices(driverRef, baseUrl, mealServices) {
+  return driverRef.executeAsyncScript(
+    (url, meals, done) => {
+      fetch(`${url}/api/crew/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passkey: '123490' }) })
+        .then((r) => r.json())
+        .then(({ token }) =>
+          fetch(`${url}/api/flight-settings`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ mealServices: meals }),
+          })
+        )
+        .then(() => done())
+        .catch((err) => done(String(err)));
+    },
+    baseUrl,
+    mealServices
+  );
+}
+
+module.exports = { setFlightHaul, setMealServices };

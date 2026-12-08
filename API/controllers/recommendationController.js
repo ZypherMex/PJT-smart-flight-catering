@@ -30,7 +30,6 @@ async function recommendMealHandler(req, res) {
     return res.json({
       recommendedMeals: [],
       summary: 'No meal on this menu is available and compatible with the declared health conditions.',
-      confidence: null,
     });
   }
 

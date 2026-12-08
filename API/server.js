@@ -15,6 +15,9 @@ const {
   capSeatConditionsOnce,
   migrateMenuImagesToWebp,
   tagUnreviewedMenuItems,
+  migrateFlightColumns,
+  addWineCondition,
+  retagSodiumOnce,
 } = require('./db/migrate');
 
 const PORT = process.env.PORT || 3000;
@@ -37,6 +40,7 @@ const menuItemCount = seedMenuIfEmpty();
 console.log(`Menu table ready (${menuItemCount} items).`);
 
 seedFlightSettingsIfMissing();
+migrateFlightColumns();
 
 migrateMenuColumns();
 migrateOrderColumns();
@@ -50,12 +54,15 @@ console.log(`Menu photos synced (${syncedImageCount} items updated).`);
 
 const conditionCount = seedHealthConditionsIfEmpty();
 if (conditionCount) console.log(`Health conditions seeded (${conditionCount}).`);
+addWineCondition();
 const copiedConditions = migrateSeatConditionsFromColumns();
 if (copiedConditions) console.log(`Migrated ${copiedConditions} existing seat condition selections.`);
 const trimmedConditions = capSeatConditionsOnce();
 if (trimmedConditions) console.log(`Trimmed ${trimmedConditions} condition selections on seats over the limit.`);
 const taggedCount = tagUnreviewedMenuItems();
 if (taggedCount) console.log(`Dish allergen/health tags inferred (${taggedCount} tags — pending staff review).`);
+const sodiumAdded = retagSodiumOnce();
+if (sodiumAdded) console.log(`High-sodium tag added to ${sodiumAdded} dishes (pending staff review).`);
 
 // 0.0.0.0 so phones on the same Wi-Fi can reach the server, not just this machine.
 const HOST = process.env.HOST || '0.0.0.0';

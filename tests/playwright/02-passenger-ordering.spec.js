@@ -44,24 +44,23 @@ test('row 7: a valid seat shows its cabin class, which is locked not chosen', as
   await expect(page.locator('#seatSummary select')).toHaveCount(0);
 });
 
-test('row 8: the admin changing the flight type changes which dishes are offered', async () => {
-  await expect(page.locator('.op-meal').first()).toBeVisible();
-  const before = await page.locator('.op-meal').count();
-  // Flight length is an admin setting now (the one flight this system represents
-  // right now), not a passenger choice — the real endpoint, so the real
-  // menu:changed broadcast reaches this already-open page.
-  await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { haulLength: 'longHaul' });
-  await expect.poll(async () => page.locator('.op-meal').count()).not.toBe(before);
-  await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { haulLength: 'shortHaul' }); // restore
+test('row 8: the admin choosing which meals are served changes what is offered', async () => {
+  await expect(page.locator('[data-category-section="lunch"]')).toBeVisible();
+  // The real endpoint, so the real menu:changed broadcast reaches this open page.
+  await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { mealServices: ['breakfast'] });
+  await expect(page.locator('[data-category-section="lunch"]')).toHaveCount(0);
+  await expect(page.locator('[data-category-section="snack"]')).toBeVisible(); // snacks are always offered
+  await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { mealServices: ['breakfast', 'lunch', 'dinner'] }); // restore
+  await expect(page.locator('[data-category-section="lunch"]')).toBeVisible();
 });
 
 test('row 9: declaring egg allergy greys out an egg dish with its reason', async () => {
   await page.click('[data-condition="egg_allergy"]');
-  const blocked = page.locator('.op-meal.is-blocked').first();
+  const eggBlocked = page.locator('.op-meal.is-blocked', { hasText: /contains eggs/i });
+  const blocked = eggBlocked.first(); // wine is also greyed out by default
   await expect(blocked).toBeVisible();
-  await expect(blocked).toContainText(/contains eggs/i);
   await page.click('[data-condition="egg_allergy"]'); // undo for later tests
-  await expect(page.locator('.op-meal.is-blocked')).toHaveCount(0);
+  await expect(eggBlocked).toHaveCount(0);
 });
 
 test('row 10: a 6th health condition cannot be selected', async () => {

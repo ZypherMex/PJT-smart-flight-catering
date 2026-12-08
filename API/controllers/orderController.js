@@ -1,6 +1,6 @@
 const HttpError = require('../utils/HttpError');
 const { seatExists } = require('../models/seatModel');
-const { listConditions } = require('../models/healthConditionModel');
+const { listConditions, checkConditionChoice } = require('../models/healthConditionModel');
 const {
   CLASS_TYPES,
   STATUSES,
@@ -14,7 +14,6 @@ const {
 } = require('../models/orderModel');
 const { emitOrderUpserted, emitOrderDeleted } = require('../realtime/socket');
 const { getFlightSettings } = require('../models/flightSettingsModel');
-const { MAX_CONDITIONS } = require('../config');
 
 function parseOrderId(raw) {
   if (!/^\d+$/.test(raw)) throw new HttpError(400, 'Invalid order id');
@@ -26,10 +25,9 @@ function parseConditionIds(raw) {
   const active = new Set(listConditions().map((condition) => condition.id));
   const unknown = ids.find((id) => !active.has(id));
   if (unknown) throw new HttpError(400, `Unknown health condition: ${unknown}`);
-  if (new Set(ids).size > MAX_CONDITIONS) {
-    throw new HttpError(400, `You can select at most ${MAX_CONDITIONS} health conditions`);
-  }
-  return [...new Set(ids)];
+  const unique = [...new Set(ids)];
+  checkConditionChoice(unique);
+  return unique;
 }
 
 // ----- Passenger-facing -----

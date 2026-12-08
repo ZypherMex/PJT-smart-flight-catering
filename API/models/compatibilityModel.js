@@ -8,8 +8,7 @@ function messageFor(tagLabel, kind, conditionLabel) {
 // Which of the given conditions does this dish conflict with, and why?
 // conditionIds are health_conditions.id values. Returns [] when the dish is fine.
 function getConflicts(itemId, conditionIds) {
-  if (!conditionIds.length) return [];
-  const placeholders = conditionIds.map(() => '?').join(', ');
+  const placeholders = conditionIds.map(() => '?').join(', ') || 'NULL';
   const rows = db
     .prepare(
       `SELECT hc.id AS conditionId, hc.label AS conditionLabel, rt.tag, rt.label AS tagLabel, rt.kind
@@ -22,12 +21,27 @@ function getConflicts(itemId, conditionIds) {
     )
     .all(itemId, ...conditionIds);
 
-  return rows.map((row) => ({
+  const conflicts = rows.map((row) => ({
     conditionId: row.conditionId,
     condition: row.conditionLabel,
     tag: row.tag,
     message: messageFor(row.tagLabel, row.kind, row.conditionLabel),
   }));
+
+  // Alcohol is off by default. Listed last, so a Halal reason is shown first.
+  if (!conditionIds.includes('wine') && hasAlcohol(itemId)) {
+    conflicts.push({
+      conditionId: 'wine',
+      condition: 'Wine',
+      tag: 'alcohol',
+      message: 'Contains alcohol — select "Wine" under Dietary & other to order it.',
+    });
+  }
+  return conflicts;
+}
+
+function hasAlcohol(itemId) {
+  return !!db.prepare("SELECT 1 FROM menu_item_tags WHERE item_id = ? AND tag = 'alcohol'").get(itemId);
 }
 
 function checkItem(itemId, conditionIds) {
@@ -39,7 +53,6 @@ function checkItem(itemId, conditionIds) {
 // conflicting dishes present.
 function getConflictsForItems(itemIds, conditionIds) {
   const result = {};
-  if (!conditionIds.length) return result;
   for (const itemId of itemIds) {
     const conflicts = getConflicts(itemId, conditionIds);
     if (conflicts.length) result[itemId] = conflicts;

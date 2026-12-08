@@ -29,6 +29,17 @@ function getLabelToIdMap() {
   return new Map(listConditions().map((condition) => [condition.label, condition.id]));
 }
 
+// "Wine" is a preference rather than a health condition, so it does not use up
+// one of the passenger's slots, and it cannot be combined with Halal.
+function checkConditionChoice(ids) {
+  if (ids.includes('wine') && ids.includes('halal')) {
+    throw new HttpError(400, 'Wine and Halal cannot be selected together');
+  }
+  if (ids.filter((id) => id !== 'wine').length > MAX_CONDITIONS) {
+    throw new HttpError(400, `You can select at most ${MAX_CONDITIONS} health conditions`);
+  }
+}
+
 // Turns a client-supplied list of condition ids into active condition records, or
 // throws a 400. Used wherever a passenger declares conditions without logging in.
 function resolveConditions(ids) {
@@ -39,8 +50,8 @@ function resolveConditions(ids) {
   const active = new Map(listConditions().map((condition) => [condition.id, condition]));
   const unknown = unique.find((id) => !active.has(id));
   if (unknown) throw new HttpError(400, `Unknown health condition: ${unknown}`);
-  if (unique.length > MAX_CONDITIONS) throw new HttpError(400, `You can select at most ${MAX_CONDITIONS} health conditions`);
+  checkConditionChoice(unique);
   return unique.map((id) => active.get(id));
 }
 
-module.exports = { GROUP_KEYS, listConditions, getPreferenceGroups, getLabelToIdMap, resolveConditions };
+module.exports = { GROUP_KEYS, listConditions, getPreferenceGroups, getLabelToIdMap, resolveConditions, checkConditionChoice };
