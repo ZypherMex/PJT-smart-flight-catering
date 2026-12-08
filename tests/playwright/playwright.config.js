@@ -14,12 +14,13 @@ module.exports = defineConfig({
   reporter: [['list']],
   use: {
     // Uses the Google Chrome already installed on the machine, so there is no
-    // separate browser download. Set PW_BROWSER=chromium to use Playwright's own.
-    channel: process.env.PW_BROWSER === 'chromium' ? undefined : 'chrome',
+    // separate browser download. Set PW_BROWSER=chromium to use Playwright's own,
+    // or PW_BROWSER_PATH to another Chromium-based browser such as Brave.
+    channel: process.env.PW_BROWSER === 'chromium' || process.env.PW_BROWSER_PATH ? undefined : 'chrome',
     headless: process.env.HEADLESS !== 'false',
     // SLOWMO=<ms> adds a pause after every action, purely so a developer can
     // watch a test with HEADLESS=false — unset, this is 0 (no effect).
-    launchOptions: { slowMo: Number(process.env.SLOWMO) || 0 },
+    launchOptions: { slowMo: Number(process.env.SLOWMO) || 0, executablePath: process.env.PW_BROWSER_PATH || undefined },
     actionTimeout: 8000,
     screenshot: 'only-on-failure',
   },

@@ -24,7 +24,7 @@ function getMenu(classType, haulLength) {
 }
 
 // Flat list of every menu item for a class+haul, across all sections —
-// used as the exact `availableMenu` payload sent to Claude, so the AI is
+// used as the exact `availableMenu` payload sent to Gemini, so the AI is
 // constrained to real DB rows and the response can be validated against it.
 function getFlatMenu(classType, haulLength) {
   return db

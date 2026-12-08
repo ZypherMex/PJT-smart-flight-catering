@@ -2,7 +2,7 @@ const HttpError = require('../utils/HttpError');
 const { seatExists } = require('../models/seatModel');
 const { resolveConditions } = require('../models/healthConditionModel');
 const { buildRecommendationContext } = require('../models/recommendationModel');
-const { getMealRecommendation } = require('../services/claudeClient');
+const { getMealRecommendation } = require('../services/geminiClient');
 const { isAiConfigured } = require('../services/aiConfig');
 
 const VALID_HAUL_LENGTHS = ['shortHaul', 'mediumHaul', 'longHaul'];

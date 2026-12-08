@@ -13,7 +13,7 @@ This is written so a senior engineer (or an AI assistant) can take over with no 
 
 ### Executive summary
 
-A web system for aircraft meal service. Passengers scan a QR code on their phone, enter a seat number, declare up to 5 health conditions, and order at most one dish per category (snack, breakfast, lunch, dinner, beverage). Dishes that conflict with a declared condition are blocked with an explanation. Cabin crew watch every order arrive live on a dashboard and move it through five statuses. Staff manage meals, photos, stock and health rules in an admin area, see reports, and export Excel/PDF. An optional AI feature (Claude, via an organisation's internal gateway) suggests meals. Everything runs from one laptop on a local Wi-Fi network (single Node process, SQLite file), tested up to 300 simultaneous simulated passengers.
+A web system for aircraft meal service. Passengers scan a QR code on their phone, enter a seat number, declare up to 5 health conditions, and order at most one dish per category (snack, breakfast, lunch, dinner, beverage). Dishes that conflict with a declared condition are blocked with an explanation. Cabin crew watch every order arrive live on a dashboard and move it through five statuses. Staff manage meals, photos, stock and health rules in an admin area, see reports, and export Excel/PDF. An optional AI feature (Google Gemini) suggests meals. Everything runs from one laptop on a local Wi-Fi network (single Node process, SQLite file), tested up to 300 simultaneous simulated passengers.
 
 Only one aircraft (Airbus A350-900, 312 seats) is built. It is a **working, well-tested demo-grade system, not yet production-hardened** (see sections 12, 17 and 18).
 
@@ -30,7 +30,7 @@ Only one aircraft (Airbus A350-900, 312 seats) is built. It is a **working, well
 | Staff / catering managers | Use the admin area (menu, photos, stock, health rules, reports, exports). Same passkey as crew. |
 | Value | Faster service, fewer allergy mistakes, live demand and stock visibility, printable reports, no internet needed for the core system. |
 
-Origin (ASSUMPTION, medium confidence): the project started as a university/portfolio-style build themed on Emirates (A350-900 seat map and menus). It is not an official Emirates system, although the AI part is routed through an Emirates internal AI gateway on the original developer's machine.
+Origin (ASSUMPTION, medium confidence): the project started as a university/portfolio-style build themed on Emirates (A350-900 seat map and menus). It is not an official Emirates system.
 
 ---
 
@@ -109,10 +109,10 @@ Working rule from the owner (also saved in the assistant's memory): **ask permis
         +--------------------------------------------------+
         |  ONE Node.js process (Express 4 + Socket.IO 4)   |
         |  routes -> controllers -> models -> SQLite       |
-        |  services: Claude client, images, exports, QR    |
+        |  services: Gemini client, images, exports, QR    |
         +----+---------------------------+-----------------+
              |                           |
-   better-sqlite3 (sync, WAL)      Claude API / internal AI gateway
+   better-sqlite3 (sync, WAL)      Google Gemini API
    DATABASE/catering.sqlite        (optional; HTTPS outbound)
              |
    WEB/images/menu/*.webp  (served statically)
@@ -145,7 +145,7 @@ Key design decisions:
 | Web framework | express | ^4.21 | Express 4: async handlers need the `wrap()` helper to reach the error middleware |
 | Database | SQLite via better-sqlite3 | ^11.3 | Embedded, synchronous, WAL mode, foreign keys ON |
 | Realtime | socket.io | ^4.8 | Rooms: `crew`, `seat:<id>` |
-| AI | @anthropic-ai/sdk | ^1.3 | Claude Messages API |
+| AI | Gemini REST API (built-in `fetch`) | v1beta | Meal suggestions |
 | TLS workaround | undici | ^7.30 | Only for the optional insecure-TLS agent |
 | Rate limiting | express-rate-limit | ^8.7 | Login, orders, AI |
 | Uploads | multer | ^2.5 | Memory storage, 5 MB, 1 file |
@@ -158,7 +158,7 @@ Key design decisions:
 | Dev | nodemon | ^3.1 | `npm run dev` |
 | Frontend | Vanilla JS ES modules, CSS variables | n/a | No bundler, no framework |
 
-No Python, no Docker, no cloud services, no message broker, no cache. Outbound internet is only needed for the optional Claude calls (and `npm install`).
+No Python, no Docker, no cloud services, no message broker, no cache. Outbound internet is only needed for the optional Gemini calls (and `npm install`).
 
 npm scripts: `start`, `dev`, `optimize-images`, `backup`.
 
@@ -176,7 +176,7 @@ API/
   routes/              one file per area (see section 9)
   controllers/         HTTP layer
   models/              SQL + business rules (order, compatibility, preference, healthCondition, adminMeal, adminCondition, report, recommendation, menu, seat)
-  services/            claudeClient, aiConfig, imageService, exportService, networkService
+  services/            geminiClient, aiConfig, imageService, exportService, networkService
   middleware/          crewAuth (tokens), errorHandler
   realtime/socket.js   Socket.IO rooms and emitters
   utils/               HttpError, images (thumbFor)
@@ -327,13 +327,13 @@ Accessibility: all text measured against WCAG contrast in both themes (13 pages 
 
 ## 11. AI integration
 
-- Library: `@anthropic-ai/sdk`. Model from `ANTHROPIC_MODEL` (default `claude-sonnet-5-5`). Request uses adaptive thinking (omitted), low effort, `max_tokens 4096`.
+- REST call to `generateContent` using built-in `fetch`. Model from `GEMINI_MODEL` (default `gemini-flash-lite-latest`). Asks for a JSON reply, `maxOutputTokens 8192`, 30 s timeout.
 - Input: class, flight length, condition labels, already-selected meal ids, and **only dishes the passenger could actually order** (not sold out, no conflicts, correct class/haul).
 - Output contract: JSON with up to 3 `recommendedMeals {mealId, mealName, score, reason}`, `summary`, `confidence`. The server **discards any mealId not in the menu it sent** (the real guard against invented dishes).
-- Gateway: set `ANTHROPIC_BASE_URL` (and a model id the gateway accepts). On the owner's network an SSL-inspection proxy required `ANTHROPIC_ALLOW_INSECURE_TLS=true`, which disables certificate verification for this client only (security trade-off; prefer `NODE_EXTRA_CA_CERTS`).
-- **Reply parsing (`extractJson` in `claudeClient.js`).** The prompt asks for bare JSON, but the model intermittently wraps it in a markdown fence (` ```json ... ``` `) or adds a sentence around it. This once caused passengers to see "suggestion service is not available" even though the model had answered correctly. The reader now accepts bare JSON, fenced JSON (with or without the `json` label) and JSON with surrounding text. It still rejects, rather than guesses at, truncated replies, prose-only replies, empty replies and JSON without a `recommendedMeals` list. If a reply is still unreadable the server asks the model once more (2 attempts total). Network and gateway errors are not retried.
+- Behind an SSL-inspecting proxy, prefer `NODE_EXTRA_CA_CERTS`. `GEMINI_ALLOW_INSECURE_TLS=true` disables certificate verification for this client only (security trade-off).
+- **Reply parsing (`extractJson` in `geminiClient.js`).** The prompt asks for bare JSON, but the model intermittently wraps it in a markdown fence (` ```json ... ``` `) or adds a sentence around it. This once caused passengers to see "suggestion service is not available" even though the model had answered correctly. The reader now accepts bare JSON, fenced JSON (with or without the `json` label) and JSON with surrounding text. It still rejects, rather than guesses at, truncated replies, prose-only replies, empty replies and JSON without a `recommendedMeals` list. If a reply is still unreadable the server asks the model once more (2 attempts total). Network and gateway errors are not retried.
 - Failure behaviour: no key -> 503 + UI note + admin banner; AI error or unreadable reply after the retry -> 502 with a generic message (detail only in the server log); per-device rate limit 6/min.
-- Verified live end-to-end through the owner's gateway: 5 of 5 requests (diabetes + high cholesterol + halal on a Business seat) returned 3 valid suggestions each, all orderable, none blocked, about 5 s per request. Parser covered by 9 checks. The fence case itself is proven by those parser checks and by the owner's real error log, not by a live reproduction (none of the 5 live replies happened to be fenced).
+- Gemini checked on 2026-12-09: 2 of 2 live requests (Business and Economy seats, no conditions) returned valid suggestions in about 2 s. The 2 browser tests for this feature (AI call mocked) passed in Brave.
 - Known weakness: correctness still depends on the model following the output format. See TD-20 for the sturdier approach (structured output / tool use).
 - Not done: response caching, cost/usage tracking, prompt evaluation set, moderation of free text (there is no free text sent).
 
@@ -352,7 +352,7 @@ Threat model (ASSUMPTION, high confidence): closed local network on an aircraft/
 | S-05 | Order privacy relies on a 128-bit random token per order (strong) | Low | OK. Tokens in localStorage are exposed to XSS, mitigated by consistent escaping |
 | S-06 | Health data (seat conditions, order conditions) exposed only to crew or the order owner; public seat list is layout only | Resolved | Verified by tests |
 | S-07 | AI endpoint is open and spends quota; per-IP limit 6/min | Medium | If all passengers share one NAT IP, limits apply to everyone; consider per-order-token limits |
-| S-08 | `ANTHROPIC_ALLOW_INSECURE_TLS=true` in the owner's `.env` | Medium | Only for the proxy case; prefer installing the proxy CA |
+| S-08 | `GEMINI_ALLOW_INSECURE_TLS=true` disables certificate checks if set | Medium | Only for the proxy case; prefer installing the proxy CA |
 | S-09 | Brute-force of passkey limited to 10 attempts/min/IP | Medium | Add lockout/backoff, longer passkey |
 | S-10 | Uploads validated by decoding (sharp), 5 MB cap, re-encoded to WebP, random uuid names; originals never served | Low | Good. Add per-admin upload quota if exposed more widely |
 | S-11 | SQL is parameterised throughout; dynamic IN lists use placeholders; LIKE escaped | Low | Good |
@@ -393,10 +393,9 @@ Limits and risks:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) | none | AI key. Missing/placeholder -> AI off, everything else works |
-| `ANTHROPIC_BASE_URL` | api.anthropic.com | Internal gateway URL |
-| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Model id the gateway accepts |
-| `ANTHROPIC_ALLOW_INSECURE_TLS` | off | Skip TLS verification for AI calls only |
+| `GEMINI_API_KEY` | none | AI key. Missing/placeholder -> AI off, everything else works |
+| `GEMINI_MODEL` | `gemini-flash-lite-latest` | Gemini model id |
+| `GEMINI_ALLOW_INSECURE_TLS` | off | Skip TLS verification for AI calls only |
 | `CREW_PASSKEY` | `123490` | Crew/admin passkey |
 | `HOST` | `0.0.0.0` | Bind address |
 | `PORT` | `3000` | Port |
@@ -406,7 +405,7 @@ Limits and risks:
 | `AI_RATE_LIMIT` | `6` | Suggestions per IP per minute |
 | `NODE_ENV` | not set | Recommended `production` (Express optimisations) |
 
-Important for moving to another computer: on the original developer's laptop the AI settings (`ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`, and `NODE_TLS_REJECT_UNAUTHORIZED`) are also present in the environment of programs started from the developer's terminal (whether set by Windows or by a tool is not known), so a fresh clone started there reports AI ON even with no `.env` (verified). They are **not** in the repository. A different computer starts with the AI off until these are supplied in its `.env` (and, on a network with an SSL-inspection proxy, `ANTHROPIC_ALLOW_INSECURE_TLS=true` or `NODE_EXTRA_CA_CERTS`). The code accepts either `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`.
+Moving to another computer: the AI key is not in the repository. A new computer starts with the AI off until `GEMINI_API_KEY` is supplied in its `.env`.
 
 No `requirements.txt` exists or is needed; dependencies are in `package.json` / `package-lock.json`.
 
@@ -569,7 +568,7 @@ Verdict: ready for a **supervised demo or pilot on an isolated network**; not re
 | A2 | The project is a demo/portfolio/pilot, not an official airline system | Medium | Compliance gaps are larger than assumed | Ask the owner; check any contractual constraints |
 | A3 | Allergen tags are not medically validated | High (known) | Safety/liability | Catering/medical review |
 | A4 | Owner uses Windows 11; teammates may use Mac/Linux | Medium | Path/case issues (TD-18), scripts | Test a Linux clone |
-| A5 | AI key and gateway belong to the owner's organisation; policy on sending dish names/conditions (no personal identifiers) to an external model is acceptable | Medium | Data-protection breach | Check organisational policy: note conditions are health data even without a name |
+| A5 | The owner is allowed to use this Gemini key; policy on sending dish names/conditions (no personal identifiers) to an external model is acceptable | Medium | Data-protection breach | Check organisational policy: note conditions are health data even without a name |
 | A6 | Jira/Confluence/GitLab were discussed early (testing, pipeline) but nothing was created; repo is on GitHub | Medium | Pipeline choice | Ask which platform is authoritative |
 | A7 | Early history (before `7d003a6`) reconstructed from summaries | Medium | Missed rationale | Read git log and old commits' diffs |
 | A8 | Phones will reach the laptop directly (no client isolation on the AP) | Low-Medium | Passengers cannot connect | Real-device test; many guest/hotspot networks isolate clients |

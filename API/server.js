@@ -25,7 +25,7 @@ if (isAiConfigured()) {
   console.warn('');
   console.warn('  *** AI KEY MISSING: meal suggestions are switched OFF ***');
   console.warn('  Ordering, the crew board, admin and reports all work normally.');
-  console.warn('  To turn suggestions on: put your key in the .env file as ANTHROPIC_API_KEY=... and restart.');
+  console.warn('  To turn suggestions on: put your key in the .env file as GEMINI_API_KEY=... and restart.');
   console.warn('');
 }
 

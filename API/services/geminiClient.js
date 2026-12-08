@@ -1,28 +1,46 @@
-const Anthropic = require('@anthropic-ai/sdk');
+const { MODEL, API_BASE, readKey } = require('./aiConfig');
 
 // On some corporate networks/VPNs, outbound HTTPS is intercepted by an SSL-
 // inspection proxy whose certificate Node doesn't trust, causing every
 // request to fail with SELF_SIGNED_CERT_IN_CHAIN. The correct fix is
 // NODE_EXTRA_CA_CERTS pointing at that proxy's root CA. As an explicit,
 // scoped opt-in fallback (never default-on, never global), setting
-// ANTHROPIC_ALLOW_INSECURE_TLS=true disables certificate verification for
+// GEMINI_ALLOW_INSECURE_TLS=true disables certificate verification for
 // just this client's requests.
-let fetchOptions;
-if (process.env.ANTHROPIC_ALLOW_INSECURE_TLS === 'true') {
-  const { Agent } = require('undici');
+let httpFetch = fetch;
+let dispatcher;
+if (process.env.GEMINI_ALLOW_INSECURE_TLS === 'true') {
+  const undici = require('undici');
   console.warn(
-    'ANTHROPIC_ALLOW_INSECURE_TLS=true — TLS certificate verification is disabled for Claude API requests. ' +
+    'GEMINI_ALLOW_INSECURE_TLS=true — TLS certificate verification is disabled for Gemini API requests. ' +
       'Use only if you understand why (e.g. a corporate SSL-inspection proxy) — never in production.'
   );
-  fetchOptions = { dispatcher: new Agent({ connect: { rejectUnauthorized: false } }) };
+  httpFetch = undici.fetch;
+  dispatcher = new undici.Agent({ connect: { rejectUnauthorized: false } });
 }
 
-// Reads ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL from env automatically —
-// set ANTHROPIC_BASE_URL when routing through an internal AI gateway instead
-// of api.anthropic.com directly.
-const anthropic = new Anthropic(fetchOptions ? { fetchOptions } : {});
+const REQUEST_TIMEOUT_MS = 30000;
 
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
+// The key travels in a header, never in the URL, so it cannot end up in logs.
+async function generateContent(userText) {
+  const response = await httpFetch(`${API_BASE}/models/${encodeURIComponent(MODEL)}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': readKey() },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+      contents: [{ role: 'user', parts: [{ text: userText }] }],
+      generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 8192 },
+    }),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    dispatcher,
+  });
+
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 500);
+    throw new Error(`Gemini request failed with HTTP ${response.status}: ${detail}`);
+  }
+  return response.json();
+}
 
 const SYSTEM_PROMPT = `You are an airline nutrition and menu recommendation engine.
 
@@ -59,11 +77,12 @@ Return at most the top 3 recommended meals, ordered best first.`;
 // The prompt asks for bare JSON, but models sometimes wrap it in a markdown code
 // fence (```json ... ```) or add a sentence around it. Accept all of those: take
 // the fenced block if there is one, otherwise the outermost { ... }.
-function extractJson(responseContent) {
-  const textBlock = responseContent.find((block) => block.type === 'text');
-  if (!textBlock) throw new Error('Claude response contained no text block');
+function extractJson(parts) {
+  // Thinking models can return "thought" parts too; only the answer text counts.
+  const answer = (parts || []).filter((part) => typeof part.text === 'string' && !part.thought).map((part) => part.text).join('');
+  if (!answer) throw new Error('Gemini response contained no text');
 
-  let text = textBlock.text.trim();
+  let text = answer.trim();
   const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
   if (fenced) text = fenced[1].trim();
   const start = text.indexOf('{');
@@ -77,7 +96,7 @@ function extractJson(responseContent) {
     }
     return parsed;
   } catch (err) {
-    throw new Error(`Claude did not return usable JSON: ${err.message}. Raw text: ${textBlock.text.slice(0, 500)}`);
+    throw new Error(`Gemini did not return usable JSON: ${err.message}. Raw text: ${answer.slice(0, 500)}`);
   }
 }
 
@@ -104,20 +123,14 @@ async function getMealRecommendation({ flightClass, haulLength, healthConditions
   const MAX_ATTEMPTS = 2;
   let parsed;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
-    const response = await anthropic.messages.create({
-      model: MODEL,
-      max_tokens: 4096,
-      system: SYSTEM_PROMPT,
-      thinking: { type: 'adaptive', display: 'omitted' },
-      output_config: { effort: 'low' },
-      messages: [{ role: 'user', content: JSON.stringify(payload) }],
-    });
+    const response = await generateContent(JSON.stringify(payload));
+    const candidate = response.candidates?.[0];
 
     try {
-      if (response.stop_reason === 'max_tokens') {
-        throw new Error('Claude response was truncated (hit max_tokens) before completing the JSON.');
+      if (candidate?.finishReason === 'MAX_TOKENS') {
+        throw new Error('Gemini response was truncated (hit maxOutputTokens) before completing the JSON.');
       }
-      parsed = extractJson(response.content);
+      parsed = extractJson(candidate?.content?.parts);
       break;
     } catch (err) {
       if (attempt === MAX_ATTEMPTS) throw err;

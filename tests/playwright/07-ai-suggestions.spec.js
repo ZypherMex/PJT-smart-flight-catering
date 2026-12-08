@@ -19,7 +19,7 @@ test.beforeAll(async ({ browser }) => {
   serverNoAi = await startTestServer({
     name: 'pw-ai-suggestions-off',
     port: ports.aiSuggestionsOff,
-    env: { ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '' },
+    env: { GEMINI_API_KEY: '' },
   });
   page = await newPage(browser, 'phone');
 });

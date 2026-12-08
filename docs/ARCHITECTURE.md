@@ -27,7 +27,7 @@ Smart Flight Catering lets a passenger order meals from their own phone and lets
 | Database | SQLite through `better-sqlite3` (synchronous, WAL mode, foreign keys on) |
 | Frontend | Plain JavaScript ES modules, CSS variables, no framework, no build step |
 | Realtime | Socket.IO over WebSocket, with HTTP long-polling fallback |
-| Optional AI | Claude through `@anthropic-ai/sdk`, possibly via an internal gateway |
+| Optional AI | Google Gemini through its REST API |
 | Capacity tested | 300 simultaneous simulated passengers, 0 failures |
 | Network | LAN only, plain HTTP, port 3000 by default |
 
@@ -61,13 +61,13 @@ Three kinds of people use it, through one set of pages:
  |                       |                                 | each commit   |
  |   routes  ->  controllers  ->  models  ----------------+              |
  |                                   |                                    |
- |                                   +--> services: claudeClient,         |
+ |                                   +--> services: geminiClient,         |
  |                                        imageService, exportService,    |
  |                                        networkService, aiConfig        |
  +--------------+---------------------------------+-----------------------+
                 |                                 |
                 v                                 v
-   better-sqlite3 (sync, WAL)           Claude API / internal AI gateway
+   better-sqlite3 (sync, WAL)           Google Gemini API
    DATABASE/catering.sqlite             (optional, outbound HTTPS only)
                 |
                 v
@@ -168,7 +168,7 @@ aiConfig.isAiConfigured()? --no--> 503 ai_not_configured  (UI shows a gentle not
 recommendationModel: build the list of dishes this passenger could actually order
    (right class + haul, not sold out, no health conflict)
         |
-claudeClient.getMealRecommendation(): prompt -> Claude -> extractJson()
+geminiClient.getMealRecommendation(): prompt -> Gemini -> extractJson()
    up to 2 attempts if the reply is unreadable
         |
 filter result: keep only meal ids that were in the list we sent
@@ -182,7 +182,7 @@ Key properties:
 - **Never trusts the model on facts.** The server discards any `mealId` that was not in the menu it supplied, so the model cannot invent a dish or suggest one that is blocked.
 - **Tolerant parsing.** `extractJson` accepts bare JSON, JSON in a markdown code fence, or JSON with a sentence around it. It rejects truncated or list-less replies rather than guessing.
 - **Privacy.** The endpoint does not read stored seat data. It uses only the conditions sent in the request.
-- **Configuration:** `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`, optional `ANTHROPIC_BASE_URL` for an internal gateway, `ANTHROPIC_MODEL`.
+- **Configuration:** `GEMINI_API_KEY`, optional `GEMINI_MODEL`.
 
 ### 3.8 Images (`services/imageService.js`, `API/scripts/optimizeMenuImages.js`)
 
@@ -317,7 +317,7 @@ Conventions worth knowing:
                                       |
                                       | outbound HTTPS only, optional
                                       v
-                          Claude API or internal AI gateway
+                          Google Gemini API
 ```
 
 There is no server farm, hosted database, or CDN. The only outbound traffic is `npm install` and, if enabled, AI calls.
@@ -336,10 +336,9 @@ There is no server farm, hosted database, or CDN. The only outbound traffic is `
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` | none | AI key; missing or `your-key-here` means AI is off |
-| `ANTHROPIC_BASE_URL` | Anthropic's API | Internal gateway address |
-| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` | Model id the gateway accepts |
-| `ANTHROPIC_ALLOW_INSECURE_TLS` | off | Skip TLS checks for AI calls only (for SSL-inspecting proxies); prefer `NODE_EXTRA_CA_CERTS` |
+| `GEMINI_API_KEY` | none | AI key; missing or `your-key-here` means AI is off |
+| `GEMINI_MODEL` | `gemini-flash-lite-latest` | Gemini model id |
+| `GEMINI_ALLOW_INSECURE_TLS` | off | Skip TLS checks for AI calls only (for SSL-inspecting proxies); prefer `NODE_EXTRA_CA_CERTS` |
 | `CREW_PASSKEY` | `123490` | Crew and admin passkey. **Change it** |
 | `HOST` | `0.0.0.0` | Bind address |
 | `PORT` | `3000` | Port |
@@ -471,7 +470,7 @@ API/
   routes/              one file per area
   controllers/         HTTP layer
   models/              SQL and business rules
-  services/            claudeClient, aiConfig, imageService, exportService, networkService
+  services/            geminiClient, aiConfig, imageService, exportService, networkService
   middleware/          crewAuth, errorHandler
   realtime/socket.js   rooms and emitters
   utils/               HttpError, images

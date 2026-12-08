@@ -1,11 +1,14 @@
-// The AI meal suggestions need an API key (or gateway token) in .env. The rest of
+// The AI meal suggestions need a Gemini API key in .env. The rest of
 // the system never depends on it: without one, suggestions are simply switched
 // off and everything else works as normal.
+
+const MODEL = process.env.GEMINI_MODEL || 'gemini-flash-lite-latest';
+const API_BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
 const PLACEHOLDERS = new Set(['', 'your-key-here']);
 
 function readKey() {
-  return (process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || '').trim();
+  return (process.env.GEMINI_API_KEY || '').trim();
 }
 
 function isAiConfigured() {
@@ -14,9 +17,7 @@ function isAiConfigured() {
 
 // Safe to log or show: says where requests go, never the key itself.
 function describeAi() {
-  const base = process.env.ANTHROPIC_BASE_URL || 'api.anthropic.com';
-  const model = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5';
-  return `model ${model} via ${base.replace(/^https?:\/\//, '')}`;
+  return `model ${MODEL} via ${new URL(API_BASE).host}`;
 }
 
-module.exports = { isAiConfigured, describeAi };
+module.exports = { MODEL, API_BASE, readKey, isAiConfigured, describeAi };

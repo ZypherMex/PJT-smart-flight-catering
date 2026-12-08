@@ -1,6 +1,6 @@
 const { getPortalMenu } = require('./orderModel');
 
-// Builds everything the Claude call needs for one passenger. The passenger's
+// Builds everything the Gemini call needs for one passenger. The passenger's
 // conditions come from the request (never from stored seat data, which would let
 // anyone read another seat's health information). The menu is the same
 // class + flight-length menu the ordering portal shows, minus anything the

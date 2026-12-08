@@ -26,7 +26,7 @@ before(async () => {
   serverNoAi = await startTestServer({
     name: 'ai-suggestions-off',
     port: ports.aiSuggestionsOff,
-    env: { ANTHROPIC_API_KEY: '', ANTHROPIC_AUTH_TOKEN: '' },
+    env: { GEMINI_API_KEY: '' },
   });
   driver = await buildDriver('phone');
 });
