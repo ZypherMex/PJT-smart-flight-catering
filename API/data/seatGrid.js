@@ -1,11 +1,11 @@
 // Single source of truth for the A350-900 cabin layout: 24 First, 32 Business,
-// 256 Economy (312 total). Row numbers run continuously nose-to-tail; letter
+// 257 Economy (313 total). Row numbers run continuously nose-to-tail; letter
 // "I" is never used. Economy's final row (43) is a real-world fuselage taper:
-// 28 full 3-3-3 rows (252 seats) + one shortened A/B/D/E row (4 seats) = 256.
+// 28 full 3-3-3 rows (252 seats) + one shortened C/D/E/F/G row (5 seats) = 257.
 
 const FIRST_BUSINESS_SHAPE = [['A'], ['D', 'G'], ['K']];
 const ECONOMY_FULL_SHAPE = [['A', 'B', 'C'], ['D', 'E', 'F'], ['G', 'H', 'J']];
-const ECONOMY_TAPER_SHAPE = [['A', 'B'], ['D', 'E']];
+const ECONOMY_TAPER_SHAPE = [['C'], ['D', 'E', 'F'], ['G']];
 
 const CABINS = [
   {

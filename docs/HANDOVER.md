@@ -15,7 +15,7 @@ This is written so a senior engineer (or an AI assistant) can take over with no 
 
 A web system for aircraft meal service. Passengers scan a QR code on their phone, enter a seat number, declare up to 5 health conditions, and order at most one dish per category (snack, breakfast, lunch, dinner, beverage). Dishes that conflict with a declared condition are blocked with an explanation. Cabin crew watch every order arrive live on a dashboard and move it through five statuses. Staff manage meals, photos, stock and health rules in an admin area, see reports, and export Excel/PDF. An optional AI feature (Google Gemini) suggests meals. Everything runs from one laptop on a local Wi-Fi network (single Node process, SQLite file), tested up to 300 simultaneous simulated passengers.
 
-Only one aircraft (Airbus A350-900, 312 seats) is built. It is a **working, well-tested demo-grade system, not yet production-hardened** (see sections 12, 17 and 18).
+Only one aircraft (Airbus A350-900, 313 seats) is built. It is a **working, well-tested demo-grade system, not yet production-hardened** (see sections 12, 17 and 18).
 
 ---
 
@@ -204,7 +204,7 @@ SQLite, file `DATABASE/catering.sqlite`. `schema.sql` is idempotent (`CREATE TAB
 ### Relationships
 
 ```
-seats (312) --< seat_conditions >-- health_conditions --< condition_restrictions >-- restriction_tags
+seats (313) --< seat_conditions >-- health_conditions --< condition_restrictions >-- restriction_tags
    |  \                                                                                    |
    |   seat_preferences (legacy columns + haul/meal fields)                  menu_item_tags
    |                                                                                       |
@@ -217,7 +217,7 @@ seats (312) --< seat_conditions >-- health_conditions --< condition_restrictions
 
 | Table | Purpose | Notes |
 |---|---|---|
-| `seats` | 312 seats: id like `12A`, row, letter, class | First rows 1-6 (24), Business 7-14 (32), Economy 15-43 (256) |
+| `seats` | 313 seats: id like `12A`, row, letter, class | First rows 1-6 (24), Business 7-14 (32), Economy 15-43 (257) |
 | `seat_preferences` | Legacy per-seat saved prefs | 13 old boolean condition columns are **unused**; `haul_length`, `meal_choice*`, `meal_time` still written/read by the crew panel |
 | `seat_conditions` | Source of truth for a seat's saved conditions | Mirrors the latest order's conditions |
 | `health_conditions` | id, label (unique), group, active, builtin | 13 built-in; custom ones id `c_<slug>` |
@@ -231,7 +231,7 @@ seats (312) --< seat_conditions >-- health_conditions --< condition_restrictions
 | `order_conditions` | Conditions declared at order time | Snapshot, survives later renames/deletes |
 | `meta` | One-off migration flags | |
 
-Counts after a fresh start: 312 seats, 88 menu items, 13 conditions, 14 tags. 36 distinct photographed dishes (66 dish rows share them across classes); 15 wine/champagne rows have no photo by decision.
+Counts after a fresh start: 313 seats, 88 menu items, 13 conditions, 14 tags. 36 distinct photographed dishes (66 dish rows share them across classes); 15 wine/champagne rows have no photo by decision.
 
 ### Data safety facts
 

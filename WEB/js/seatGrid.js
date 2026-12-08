@@ -24,7 +24,8 @@ function tallestRowShape(cabin) {
 function padRowToTemplate(template, groups) {
   return template.map((templateGroup, i) => {
     const actualGroup = groups[i] || [];
-    return templateGroup.map((_, j) => (j < actualGroup.length ? actualGroup[j] : null));
+    // Matched by letter, so a short row's seats sit under the same letters as the rows above.
+    return templateGroup.map((letter) => (actualGroup.includes(letter) ? letter : null));
   });
 }
 
@@ -60,7 +61,7 @@ function renderCabin(cabin, prefsBySeatId) {
   </section>`;
 }
 
-// The seat map is wider than most screens at full size (312 seats across
+// The seat map is wider than most screens at full size (313 seats across
 // 3 cabins). Rather than let it scroll, it's rendered at natural size and
 // then scaled down (CSS transform) to exactly fit the viewport's width, so
 // the whole plane is always visible with no scrollbar. Never scales up —

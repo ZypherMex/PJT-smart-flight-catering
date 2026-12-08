@@ -204,7 +204,7 @@ Key properties:
 ### 4.1 Relationships
 
 ```
-seats (312) --< seat_conditions >-- health_conditions --< condition_restrictions >-- restriction_tags
+seats (313) --< seat_conditions >-- health_conditions --< condition_restrictions >-- restriction_tags
    |  \                                                                                     |
    |   seat_preferences (legacy columns + haul/meal fields)                   menu_item_tags
    |                                                                                        |
@@ -217,7 +217,7 @@ seats (312) --< seat_conditions >-- health_conditions --< condition_restrictions
 
 | Table | Holds | Notable rule |
 |---|---|---|
-| `seats` | 312 seats of an A350-900 | First 1-6, Business 7-14, Economy 15-43 |
+| `seats` | 313 seats of an A350-900 | First 1-6, Business 7-14, Economy 15-43 |
 | `seat_preferences` | Legacy per-seat saved extras | The old 13 condition columns are unused; `haul_length` and meal fields are still read by the crew seat panel |
 | `seat_conditions` | A seat's saved health conditions | Single source of truth for saved conditions |
 | `health_conditions` | The 13 built-in plus custom conditions | Built-ins cannot be deleted; can be disabled |

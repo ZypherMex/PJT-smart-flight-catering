@@ -15,22 +15,34 @@ function migrateSeatPreferencesColumns() {
   }
 }
 
-function seedSeatsIfEmpty() {
-  const { count } = db.prepare('SELECT COUNT(*) AS count FROM seats').get();
-  if (count > 0) return count;
-
+// Keeps the seats table matching the cabin layout in data/seatGrid.js, so a
+// layout change also reaches a database that already exists. A seat that left
+// the layout is removed only if nothing was ever saved against it.
+function syncSeats() {
+  const seats = generateAllSeats();
+  const wanted = new Set(seats.map((seat) => seat.seatId));
   const insert = db.prepare(
-    'INSERT INTO seats (seat_id, row_number, seat_letter, class_type) VALUES (?, ?, ?, ?)'
+    'INSERT OR IGNORE INTO seats (seat_id, row_number, seat_letter, class_type) VALUES (?, ?, ?, ?)'
   );
-  const insertMany = db.transaction((seats) => {
+  const removeIfUnused = db.prepare(
+    `DELETE FROM seats WHERE seat_id = ?
+       AND seat_id NOT IN (SELECT seat_id FROM orders)
+       AND seat_id NOT IN (SELECT seat_id FROM seat_preferences)
+       AND seat_id NOT IN (SELECT seat_id FROM seat_conditions)`
+  );
+
+  db.transaction(() => {
     for (const seat of seats) {
       insert.run(seat.seatId, seat.row, seat.letter, seat.classType);
     }
-  });
+    for (const { seat_id: seatId } of db.prepare('SELECT seat_id FROM seats').all()) {
+      if (!wanted.has(seatId) && !removeIfUnused.run(seatId).changes) {
+        console.warn(`Seat ${seatId} is no longer in the cabin layout but has saved data, so it was kept.`);
+      }
+    }
+  })();
 
-  const seats = generateAllSeats();
-  insertMany(seats);
-  return seats.length;
+  return db.prepare('SELECT COUNT(*) AS count FROM seats').get().count;
 }
 
 function seedMenuIfEmpty() {
@@ -112,7 +124,7 @@ function seedFlightSettingsIfMissing() {
 
 module.exports = {
   migrateSeatPreferencesColumns,
-  seedSeatsIfEmpty,
+  syncSeats,
   seedMenuIfEmpty,
   syncMenuImages,
   seedFlightSettingsIfMissing,

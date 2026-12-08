@@ -8,7 +8,7 @@ const FLEET = [
     key: 'a350-900',
     name: 'Airbus A350-900',
     tagline: 'Our newest widebody — First, Business & Economy',
-    totalSeats: 312,
+    totalSeats: 313,
     status: 'available',
     href: 'a350.html?mode=crew',
   },
