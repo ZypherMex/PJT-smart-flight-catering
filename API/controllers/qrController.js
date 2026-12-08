@@ -11,7 +11,17 @@ function readUrl(req) {
   if (typeof url !== 'string' || !/^https?:\/\/[^\s]+$/i.test(url) || url.length > MAX_URL_LENGTH) {
     throw new HttpError(400, '"url" must be a web address starting with http:// or https://');
   }
-  return url;
+  return reachableByPhones(url);
+}
+
+// A page opened as http://localhost:3000 would otherwise produce a code that
+// points a phone at itself, so swap in this computer's network address (or
+// PUBLIC_URL). Left alone when the server only listens on this computer.
+function reachableByPhones(url) {
+  const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(?=$|[/?#])/i;
+  if (!local.test(url) || process.env.HOST === '127.0.0.1') return url;
+  const [best] = getAccessUrls(Number(process.env.PORT) || 3000);
+  return best ? url.replace(local, () => best.url) : url;
 }
 
 async function qrSvgHandler(req, res) {
