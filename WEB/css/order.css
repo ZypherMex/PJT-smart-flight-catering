@@ -7,9 +7,9 @@
 .op-live.is-live::before{background:var(--good);}
 
 .op-header{background:linear-gradient(135deg,#1c1510 0%,#2a2018 45%,#3a2a1a 100%);color:#fff;padding:26px 20px 24px;}
-.op-header-inner{max-width:760px;margin:0 auto;}
+.op-header-inner{max-width:760px;margin:0 auto;text-align:center;}
 .op-header h1{margin:4px 0 8px;font-size:28px;font-weight:800;letter-spacing:-.01em;line-height:1.1;}
-.op-header p{margin:0;color:#d8d2c6;font-size:14px;line-height:1.55;max-width:520px;}
+.op-header p{margin:0;color:#d8d2c6;font-size:14px;line-height:1.55;max-width:520px;margin:0 auto;}
 
 /* 1000px rather than a tight reading width: the seat picker needs real room
    to be the dominant, easy-to-tap element the page is meant to lead with. */
@@ -34,45 +34,51 @@
 .op-btn-ghost{background:transparent;color:var(--text);border:1.5px solid var(--border);}
 .op-btn-small{min-height:42px;padding:0 16px;font-size:14px;font-weight:700;}
 
+#seatForm > h2,#seatForm > .op-sub{text-align:center;}
 .op-seatpicker{margin-bottom:12px;}
 .op-seatpicker-viewport .seat{cursor:pointer;}
 
-/* Desktop/tablet (>=768px): the existing wide, scaled-to-fit horizontal map.
-   Phone (<768px): a dedicated top-to-bottom layout instead of a shrunk-down
+/* Desktop/tablet (>=768px wide and >=500px tall): the existing wide, scaled-to-fit horizontal map.
+   Phone, upright or sideways: a dedicated top-to-bottom layout instead of a shrunk-down
    copy of the wide one — see the vmap-* rules below. Exactly one of the two
    is ever visible; which one is a CSS media query, not a JS resize dance. */
 .op-seatpicker-horizontal{display:none;}
 
 .op-seatpicker-vertical{
   display:block;
-  overflow-x:auto; /* the widest Economy rows pan within this box; the page itself never scrolls sideways */
-  -webkit-overflow-scrolling:touch;
   border:1px solid var(--border-soft);
   border-radius:14px;
   background:var(--surface-2);
-  padding:14px 10px;
+  padding:14px 8px;
 }
-.vmap-plane{display:flex;flex-direction:column;gap:4px;width:max-content;min-width:100%;}
+.vmap-plane{display:flex;flex-direction:column;gap:4px;}
 .vmap-cabin-gap{border-top:2px dashed var(--border);margin:10px 2px;}
-.vmap-cabin-header{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 2px 8px;white-space:nowrap;}
+.vmap-cabin-header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 10px;margin:0 2px 8px;}
 .vmap-cabin-header h2{margin:0;font-size:14px;font-weight:700;}
 .vmap-cabin-first .vmap-cabin-header h2{color:var(--accent-text);}
 .vmap-cabin-business .vmap-cabin-header h2{color:var(--business);}
 .vmap-cabin-economy .vmap-cabin-header h2{color:var(--economy);}
 .vmap-rows{display:flex;flex-direction:column;gap:6px;}
-.vmap-row{display:flex;align-items:center;gap:8px;}
-.vmap-row-num{flex:0 0 18px;font-size:10px;color:var(--muted);font-weight:700;text-align:center;}
-.vmap-seats{display:flex;align-items:center;gap:4px;}
-.vmap-aisle{width:14px;flex:0 0 auto;}
-/* Fixed, deliberately touch-friendly sizes — never scaled down to fit. */
-.vmap-cabin-first .seat,.vmap-cabin-first .seat-placeholder{width:46px;height:40px;font-size:13px;}
-.vmap-cabin-business .seat,.vmap-cabin-business .seat-placeholder{width:42px;height:38px;font-size:12px;}
-.vmap-cabin-economy .seat,.vmap-cabin-economy .seat-placeholder{width:34px;height:32px;font-size:11px;}
+.vmap-row{display:flex;align-items:center;gap:4px;}
+.vmap-row-num{flex:0 0 16px;font-size:10px;color:var(--muted);font-weight:700;text-align:center;}
+.vmap-seats{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:3px;}
+.vmap-aisle{flex:0 1 14px;min-width:6px;}
+/* A blank column matching the row numbers keeps the narrow cabins dead centre.
+   Economy skips it: nine seats across need all the width there is. */
+.vmap-cabin-first .vmap-row::after,.vmap-cabin-business .vmap-row::after{content:'';flex:0 0 16px;}
+/* Seats share the row's width so the whole cabin always fits the screen, and
+   stop growing at a comfortable tap size on wider phones. */
+.vmap-seats .seat,.vmap-seats .seat-placeholder{flex:1 1 0;min-width:0;width:auto;padding:0;}
+/* Same border as a seat (invisible), or the gaps would come out slightly narrower. */
+.vmap-seats .seat-placeholder{border:1.5px solid transparent;}
+.vmap-cabin-first .vmap-seats .seat,.vmap-cabin-first .vmap-seats .seat-placeholder{max-width:46px;height:40px;font-size:13px;}
+.vmap-cabin-business .vmap-seats .seat,.vmap-cabin-business .vmap-seats .seat-placeholder{max-width:42px;height:38px;font-size:12px;}
+.vmap-cabin-economy .vmap-seats .seat,.vmap-cabin-economy .vmap-seats .seat-placeholder{max-width:34px;height:32px;font-size:11px;}
 .op-seatpicker-vertical .seat:active{transform:scale(.92);}
 
 /* The QR is a secondary, small escape hatch now, not a competing focal point. */
 .op-seatpicker-qr{
-  display:flex;align-items:center;gap:10px;margin:12px 0 16px;
+  display:flex;align-items:center;justify-content:center;gap:10px;margin:12px 0 16px;
   padding:7px 12px;background:var(--surface-2);border:1px solid var(--border-soft);border-radius:10px;
 }
 .op-seatpicker-qr img{display:block;flex:0 0 auto;border-radius:6px;border:1px solid var(--border-soft);background:#fff;padding:3px;}
@@ -165,10 +171,16 @@
   .op-steps li{font-size:12px;}
 }
 
+/* Phones: slimmer margins around the seat map, so the seats get the width. */
+@media (max-width:767px), (max-height:499px){
+  .op-main{padding-left:10px;padding-right:10px;}
+  #seatCard{padding-left:10px;padding-right:10px;}
+}
+
 /* The seat-picker orientation switch: tablet and up gets the wide horizontal
    map (same breakpoint philosophy as everywhere else — phone vs. everything
    bigger), phone gets the vertical plane-from-above layout. */
-@media (min-width:768px){
+@media (min-width:768px) and (min-height:500px){
   .op-seatpicker-horizontal{display:block;}
   .op-seatpicker-vertical{display:none;}
 
@@ -176,14 +188,13 @@
      width — matching a350.html's own (1280px) seat map, which is the whole
      reason it reads as properly sized there and cramped here otherwise. The
      rest of the order form (conditions, AI, menu) stays at op-main's width;
-     only this one card opts out. Standard full-bleed-from-a-centered-parent
-     trick: op-main is itself centered, so 50% of this card's own (100vw)
-     width minus 50vw reliably cancels op-main's offset, however wide it is. */
+     only this one card opts out. It is centred by pulling it left by half its
+     own width from the middle of op-main (itself centred). The 32px keeps a
+     gutter on both sides and covers the scrollbar, which 100vw includes. */
   #seatCard{
-    width:100vw;
-    max-width:1280px;
-    margin-left:calc(50% - 50vw);
-    margin-right:calc(50% - 50vw);
+    --seat-card-width:min(1280px, 100vw - 32px);
+    width:var(--seat-card-width);
+    margin-left:calc(50% - var(--seat-card-width) / 2);
     box-sizing:border-box;
   }
   /* ...but the typed-entry fallback and the post-pick summary stay a normal,
