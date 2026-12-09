@@ -13,7 +13,7 @@ This is written so a senior engineer (or an AI assistant) can take over with no 
 
 ### Executive summary
 
-A web system for aircraft meal service. Passengers scan a QR code on their phone, enter a seat number, declare up to 5 health conditions, and order at most one dish per category (snack, breakfast, lunch, dinner, beverage). Dishes that conflict with a declared condition are blocked with an explanation. Cabin crew watch every order arrive live on a dashboard and move it through five statuses. Staff manage meals, photos, stock and health rules in an admin area, see reports, and export Excel/PDF. An optional AI feature (Google Gemini) suggests meals. Everything runs from one laptop on a local Wi-Fi network (single Node process, SQLite file), tested up to 300 simultaneous simulated passengers.
+A web system for aircraft meal service. Passengers scan a QR code on their phone, enter a seat number, declare up to 3 health conditions, and order at most one dish per category (snack, breakfast, lunch, dinner, beverage). Dishes that conflict with a declared condition are blocked with an explanation. Cabin crew watch every order arrive live on a dashboard and move it through five statuses. Staff manage meals, photos, stock and health rules in an admin area, see reports, and export Excel/PDF. An optional AI feature (Google Gemini) suggests meals. Everything runs from one laptop on a local Wi-Fi network (single Node process, SQLite file), tested up to 300 simultaneous simulated passengers.
 
 Only one aircraft (Airbus A350-900, 313 seats) is built. It is a **working, well-tested demo-grade system, not yet production-hardened** (see sections 12, 17 and 18).
 
@@ -245,7 +245,7 @@ Counts after a fresh start: 313 seats, 88 menu items, 13 conditions, 14 tags. 36
 
 **Ordering** (`models/orderModel.js`, one DB transaction):
 1. Seat must exist; **cabin class is derived from the seat**, never trusted from the client.
-2. Declared conditions: strings, unique, must be active, at most `MAX_CONDITIONS` (default 5).
+2. Declared conditions: strings, unique, must be active, at most `MAX_CONDITIONS` (default 3).
 3. At least one dish. At most one per category (database primary key enforces it).
 4. Every dish must belong to that class + flight length and match the category.
 5. Not sold out: `is_available` and `used < stock_qty`, where `used` counts other orders' items (an editing passenger's own pick is excluded).
@@ -400,7 +400,7 @@ Limits and risks:
 | `HOST` | `0.0.0.0` | Bind address |
 | `PORT` | `3000` | Port |
 | `PUBLIC_URL` | auto | Address used in the passenger QR code |
-| `MAX_CONDITIONS` | `5` | Max declared conditions |
+| `MAX_CONDITIONS` | `3` | Max declared conditions |
 | `ORDER_RATE_LIMIT` | `60` | Orders per IP per minute |
 | `AI_RATE_LIMIT` | `6` | Suggestions per IP per minute |
 | `NODE_ENV` | not set | Recommended `production` (Express optimisations) |

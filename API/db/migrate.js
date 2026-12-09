@@ -63,7 +63,7 @@ function retagSodiumOnce() {
 // (gluten, dairy, eggs, nuts, soy, sesame, fish). Dishes staff have
 // reviewed in Admin are never touched.
 function retagAllergensOnce() {
-  if (db.prepare("SELECT 1 FROM meta WHERE name = 'allergens_retagged_v1'").get()) return 0;
+  if (db.prepare("SELECT 1 FROM meta WHERE name = 'allergens_retagged_v2'").get()) return 0;
   const known = new Set(db.prepare('SELECT tag FROM restriction_tags').all().map((row) => row.tag));
   const items = db.prepare('SELECT id, name, description, icon FROM menu_items WHERE tags_reviewed = 0').all();
   const clear = db.prepare('DELETE FROM menu_item_tags WHERE item_id = ?');
@@ -73,7 +73,7 @@ function retagAllergensOnce() {
       clear.run(item.id);
       for (const tag of inferItemTags(item)) if (known.has(tag)) insert.run(item.id, tag);
     }
-    db.prepare("INSERT INTO meta (name, value) VALUES ('allergens_retagged_v1', '1')").run();
+    db.prepare("INSERT INTO meta (name, value) VALUES ('allergens_retagged_v2', '1')").run();
   })();
   return items.length;
 }
@@ -151,7 +151,7 @@ function migrateSeatConditionsFromColumns() {
 // the cap once, keeping the earliest conditions in display order (allergies
 // first, as they are the most safety-critical). Flagged so it never runs again.
 function capSeatConditionsOnce() {
-  const done = db.prepare("SELECT 1 FROM meta WHERE name = 'seat_conditions_capped'").get();
+  const done = db.prepare("SELECT 1 FROM meta WHERE name = ?").get(`seat_conditions_capped_${MAX_CONDITIONS}`);
   if (done) return 0;
 
   let removed = 0;
@@ -168,7 +168,7 @@ function capSeatConditionsOnce() {
          )`
       )
       .run(MAX_CONDITIONS));
-    db.prepare("INSERT INTO meta (name, value) VALUES ('seat_conditions_capped', '1')").run();
+    db.prepare("INSERT INTO meta (name, value) VALUES (?, '1')").run(`seat_conditions_capped_${MAX_CONDITIONS}`);
   })();
   return removed;
 }

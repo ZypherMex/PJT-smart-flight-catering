@@ -86,7 +86,7 @@ Two columns per tester/environment, same pattern as the AVD plan (one row per te
 | 7 | Enter a valid seat; class shown is locked (not chosen) | | | |
 | 8 | Admin chooses which meals are served (breakfast, lunch, dinner); the open passenger page's menu updates to match, live | | | Snacks and drinks are always offered. Flight length no longer changes the dishes |
 | 9 | Select a health condition; a matching dish greys out with a reason | | | e.g. "Contains eggs" |
-| 10 | Try to select 6 health conditions | | | Should stop at 5 (or `MAX_CONDITIONS`) |
+| 10 | Try to select 4 health conditions | | | Should stop at 3 (or `MAX_CONDITIONS`) |
 | 11 | Select one dish per category, Place Order | | | |
 | 12 | Try to select two dishes in the same category | | | Second tap should replace the first, not add a second |
 | 13 | Reload the page after ordering | | | Order and status should still show |

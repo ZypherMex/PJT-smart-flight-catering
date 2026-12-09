@@ -63,10 +63,10 @@ test('row 9: declaring egg allergy greys out an egg dish with its reason', async
   await expect(eggBlocked).toHaveCount(0);
 });
 
-test('row 10: a 6th health condition cannot be selected', async () => {
-  const ids = ['peanut_allergy', 'milk_allergy', 'sesame_allergy', 'soy_allergy', 'lactose_gluten_intolerance'];
+test('row 10: a 4th health condition cannot be selected', async () => {
+  const ids = ['peanut_allergy', 'milk_allergy', 'sesame_allergy'];
   for (const id of ids) await page.click(`[data-condition="${id}"]`);
-  await expect(page.locator('#conditionCounter')).toContainText(/5 of 5/);
+  await expect(page.locator('#conditionCounter')).toContainText(/3 of 3/);
   await expect(page.locator('[data-condition="diabetes"]')).toBeDisabled();
   for (const id of ids) await page.click(`[data-condition="${id}"]`); // undo
 });

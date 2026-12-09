@@ -57,7 +57,7 @@ The owner then gave a long requirements spec: QR access, ordering with health ch
 |---|---|---|
 | **1. Data foundation** | Health conditions and forbidden-tag rules, tags on every dish, order tables, 5-condition cap, a compatibility engine, safe migrations | Migrations re-run on the existing database; old seat data survived |
 | **2. Orders API and live updates** | Place, edit and read orders; Socket.IO rooms; **crew login enforced on the server** (a frontend-only gate was no longer safe once phones reached the server) | 63 API and 9 browser checks |
-| **3. Passenger page** | Mobile-first `order.html`: seat entry with locked class, condition chips with live "n/5" counter, five menu categories, blocked and sold-out explanations, sticky Place Order bar, live status card, edit while pending | 33 browser checks |
+| **3. Passenger page** | Mobile-first `order.html`: seat entry with locked class, condition chips with live "n/3" counter, five menu categories, blocked and sold-out explanations, sticky Place Order bar, live status card, edit while pending | 33 browser checks |
 | **4. Crew dashboard** | Live order board with search, class/condition/status filters, one-tap status advance, release seat | 41 browser checks |
 | **5. Admin** | Meal CRUD, photo upload (validated and resized), availability and stock, health-condition and tag management | 70 API and 40 browser checks |
 | **6. Reports and export** | KPI cards, seven charts with table views, stock meters, cabin filter, Excel (4 sheets) and PDF export | 50 API and 32 browser checks |

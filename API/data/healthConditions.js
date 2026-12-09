@@ -4,6 +4,8 @@
 // Condition ids deliberately equal the old seat_preferences column names so the
 // one-time migration can copy existing selections across by id.
 
+const { DISH_ALLERGENS } = require('./dishAllergens');
+
 const RESTRICTION_TAGS = [
   { tag: 'peanut', label: 'Peanuts', kind: 'ingredient' },
   { tag: 'tree_nut', label: 'Tree nuts', kind: 'ingredient' },
@@ -79,6 +81,12 @@ function inferItemTags({ name, description, icon }) {
   const tags = new Set(ICON_TAGS[icon] || []);
   for (const [tag, pattern] of Object.entries(TAG_RULES)) {
     if (pattern.test(text)) tags.add(tag);
+  }
+  // Dishes on the real menu have hand-checked allergens that replace the keyword guess.
+  const curated = DISH_ALLERGENS.get(String(name).trim().toLowerCase());
+  if (curated) {
+    for (const tag of ALLERGEN_TAGS) tags.delete(tag);
+    for (const tag of curated) tags.add(tag);
   }
   return [...tags];
 }

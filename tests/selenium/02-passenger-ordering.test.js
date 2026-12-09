@@ -96,13 +96,13 @@ test('row 9: declaring egg allergy greys out an egg dish with its reason', async
   await driver.sleep(400);
 });
 
-// Row 10: the 5-condition cap
-test('row 10: a 6th health condition cannot be selected', async () => {
-  const ids = ['peanut_allergy', 'milk_allergy', 'sesame_allergy', 'soy_allergy', 'lactose_gluten_intolerance'];
+// Row 10: the 3-condition cap
+test('row 10: a 4th health condition cannot be selected', async () => {
+  const ids = ['peanut_allergy', 'milk_allergy', 'sesame_allergy'];
   for (const id of ids) await click(driver, `[data-condition="${id}"]`);
-  await waitText(driver, '#conditionCounter', /5 of 5/);
+  await waitText(driver, '#conditionCounter', /3 of 3/);
   const sixth = await driver.findElement({ css: '[data-condition="diabetes"]' });
-  assert.equal(await sixth.isEnabled(), false, 'a 6th condition must be disabled once 5 are selected');
+  assert.equal(await sixth.isEnabled(), false, 'a 4th condition must be disabled once 3 are selected');
   for (const id of ids) await click(driver, `[data-condition="${id}"]`); // undo
 });
 

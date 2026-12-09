@@ -65,7 +65,7 @@ const state = {
   menu: null,
   order: null,
   token: null,
-  health: { maxConditions: 5, conditions: [] },
+  health: { maxConditions: 3, conditions: [] },
   notices: [],
   busy: false,
   ai: { loading: false, result: null, error: null },
@@ -335,10 +335,12 @@ function renderAi() {
     ${result.summary ? `<p class="op-ai-summary">${escapeHtml(result.summary)}</p>` : ''}
     <div class="op-ai-list">${picks
       .map(
-        ({ meal, item }, index) => `<div class="op-ai-pick">
+        ({ meal, item }, index) => `<div class="op-ai-pick" data-ai-view="${item.id}" role="link" tabindex="0" title="Tap to see this dish in the menu">
+          ${item.thumbUrl || item.imageUrl ? `<img class="op-ai-photo" src="${escapeHtml(item.thumbUrl || item.imageUrl)}" alt="" loading="lazy">` : ''}
           <div class="op-ai-head"><strong>${escapeHtml(item.name)}</strong><span class="badge badge-live">${index === 0 ? 'Top pick' : `Option ${index + 1}`}</span></div>
           <div class="op-ai-cat">${CATEGORY_LABELS[item.category]}</div>
           <p>${escapeHtml(meal.reason)}</p>
+          <span class="op-ai-viewhint">Tap to see it in the menu &darr;</span>
           <button type="button" class="op-btn op-btn-small${chosen(item) ? ' op-btn-ghost' : ''}" data-ai-choose="${item.id}" ${isLocked() ? 'disabled' : ''}>${chosen(item) ? 'Chosen ✓' : 'Choose this'}</button>
         </div>`
       )
@@ -364,14 +366,31 @@ async function onAiClick() {
   renderAi();
 }
 
+// Scrolls the menu to a dish's card and flashes it, so the passenger can see its photo.
+function showDishInMenu(itemId) {
+  const card = document.querySelector(`#menuCategories [data-item-id="${itemId}"]`);
+  if (!card) return;
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.add('is-flash');
+  setTimeout(() => card.classList.remove('is-flash'), 2200);
+}
+
 function onAiChoose(event) {
   const button = event.target.closest('[data-ai-choose]');
-  if (!button || isLocked()) return;
-  const item = findMenuItem(Number(button.getAttribute('data-ai-choose')));
+  if (!button) {
+    // Tapping the suggestion itself jumps to that dish in the menu.
+    const pick = event.target.closest('[data-ai-view]');
+    if (pick) showDishInMenu(Number(pick.getAttribute('data-ai-view')));
+    return;
+  }
+  if (isLocked()) return;
+  const id = Number(button.getAttribute('data-ai-choose'));
+  const item = findMenuItem(id);
   if (!item || item.conflicts.length || item.soldOut || item.premiumOnly) return;
   if (!isSelected(item) && !addItem(item)) return;
   syncSelectionUI();
   renderAi();
+  showDishInMenu(id);
 }
 
 function mealCard(item) {
@@ -981,6 +1000,9 @@ function bindEvents() {
   $('placeOrderBtn').addEventListener('click', onPlaceOrder);
   $('aiBtn').addEventListener('click', onAiClick);
   $('aiResult').addEventListener('click', onAiChoose);
+  $('aiResult').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target.matches('[data-ai-view]')) onAiChoose(event);
+  });
 }
 
 async function init() {

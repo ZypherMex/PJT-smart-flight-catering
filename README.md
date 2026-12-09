@@ -69,7 +69,7 @@ The system has been tested with simulated phones, a 300-passenger load test and 
 | `HOST` | `0.0.0.0` | `0.0.0.0` lets other devices connect; `127.0.0.1` keeps it to this computer |
 | `PUBLIC_URL` | (detected) | The address to put in the QR code, e.g. `http://192.168.1.23:3000` |
 | `CREW_PASSKEY` | `123490` | Passkey for crew and admin. **Change this.** |
-| `MAX_CONDITIONS` | `5` | Most health conditions a passenger may declare |
+| `MAX_CONDITIONS` | `3` | Most health conditions a passenger may declare |
 | `ORDER_RATE_LIMIT` | `60` | Orders/menu changes per device per minute |
 | `AI_RATE_LIMIT` | `6` | Meal suggestions per device per minute |
 | `GEMINI_API_KEY` | (none) | **Expected.** Your Gemini API key, for meal suggestions. The system runs without it, with suggestions switched off |
