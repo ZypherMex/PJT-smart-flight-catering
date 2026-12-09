@@ -9,6 +9,8 @@ const {
   getOrderBySeat,
   listOrders,
   verifyOrderToken,
+  claimSeat,
+  releaseClaim,
   setStatus,
   deleteOrder,
 } = require('../models/orderModel');
@@ -77,6 +79,20 @@ function placeOrderHandler(req, res) {
   res.status(result.created ? 201 : 200).json(result.created ? { order: result.order, token: result.token } : { order: result.order });
 }
 
+// Picking a seat claims it for this device; another device is refused (409).
+function claimSeatHandler(req, res) {
+  const { seatId } = req.params;
+  if (!seatExists(seatId)) throw new HttpError(404, `Unknown seat: ${seatId}`);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  res.json(claimSeat(seatId, req.get('x-order-token'), body.passengerName));
+}
+
+function releaseClaimHandler(req, res) {
+  const { seatId } = req.params;
+  if (!seatExists(seatId)) throw new HttpError(404, `Unknown seat: ${seatId}`);
+  res.json({ released: releaseClaim(seatId, req.get('x-order-token')) });
+}
+
 function getMyOrderHandler(req, res) {
   const { seatId } = req.params;
   if (!seatExists(seatId)) throw new HttpError(404, `Unknown seat: ${seatId}`);
@@ -123,6 +139,8 @@ module.exports = {
   getPortalMenuHandler,
   placeOrderHandler,
   getMyOrderHandler,
+  claimSeatHandler,
+  releaseClaimHandler,
   listOrdersHandler,
   updateStatusHandler,
   deleteOrderHandler,

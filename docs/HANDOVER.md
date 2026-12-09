@@ -617,3 +617,12 @@ These replace any older description in this document.
 - The flight's length picks the menu again (short, medium or long haul). First and Business share one pool; Economy has its own and also sees the First/Business dishes marked "First & Business Class only".
 - Each dish has a `course` (main, appetiser, dessert, side, bread, cheese, chocolate, snack, drink). Limits per cabin are in `API/models/orderRules.js`: Economy 1 meal plus 2 appetisers; Business 1 meal (short) or 2 (medium, long); First 5. Two appetisers count as one meal in First and Business. Snacks and drinks are free.
 - An order can hold several dishes per category (`order_items` key is now order + dish); `order.items[category]` is a list.
+
+## Seats, sessions and allergens (changed 2026-12-10)
+
+- **One device per seat.** Picking a seat claims it for that device (`seat_claims`, then the order's own token once it orders). Another device gets "already taken" (HTTP 409) and cannot place or change an order there. A claim with no order expires after 30 minutes (`SEAT_CLAIM_MINUTES`), "Change seat" releases it, and a finished order stays with its device until the crew releases it or clears all seats.
+- **My order** (`order.html?my=1`) is read-only: "You haven't ordered anything yet", the live status, or "Completed". It never opens the menu.
+- **Clear All Seats** (crew seat map, next to Randomize, crew passkey required) removes every order, claim and saved condition; open ordering pages go back to the seat picker.
+- **Print all orders** on the Order board opens the PDF of every order (respects the class filter).
+- **Economy has its own menu.** The First/Business "preview" for Economy was removed.
+- **Allergens.** Every dish shows "Contains: ..." (peanuts, tree nuts, eggs, dairy, gluten, soy, sesame, fish; lobster and prawns count as fish). They are inferred from the name and description until reviewed in Admin > Meals. `npm run allergen-report` writes the full list to `docs/ALLERGENS.md`.

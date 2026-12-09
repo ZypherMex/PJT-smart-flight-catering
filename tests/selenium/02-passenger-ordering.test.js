@@ -119,7 +119,7 @@ test('rows 11-13: place an order, one dish per category, and it survives a reloa
 });
 
 // Row 14: a second device cannot take the same seat
-test('row 14: a second device on the same seat is told it already has an order', async () => {
+test('row 14: a second device on the same seat is refused', async () => {
   const seat = db.firstSeat(server.dbPath, 'Economy');
   await freshVisit(driver, `${server.baseUrl}/order.html`); // driver already has an earlier seat remembered
   await type(driver, '#seatInput', seat);
@@ -132,10 +132,7 @@ test('row 14: a second device on the same seat is told it already has an order',
   await driverB.get(`${server.baseUrl}/order.html`);
   await type(driverB, '#seatInput', seat);
   await click(driverB, '#seatContinue');
-  await waitCount(driverB, '.op-meal', (n) => n > 0);
-  await click(driverB, '.op-meal:not(.is-blocked)');
-  await click(driverB, '#placeOrderBtn');
-  await waitText(driverB, '#notices', /already has an order/i);
+  await waitText(driverB, '#seatError', /already taken/i);
 });
 
 // Row 15: a dish switched off in admin disappears/greys out live on the order page

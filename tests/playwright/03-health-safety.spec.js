@@ -50,13 +50,13 @@ test('row 16: the server rejects a conflicting dish even if the UI is bypassed',
 });
 
 test('row 17: ordering with no health conditions declared blocks nothing', async () => {
+  db.resetOrders(server.dbPath);
   const seat = db.firstSeat(server.dbPath, 'Economy');
   await page.goto(`${server.baseUrl}/order.html`);
   await enterSeat(page, seat);
   await expect(page.locator('.op-meal').first()).toBeVisible();
-  // Not blocked by health: First/Business dishes are shown to Economy but marked, and alcohol
-  // stays off until the passenger opts in with "Wine" - both are skipped here.
-  await expect(page.locator('.op-meal.is-blocked:not(:has(.op-note-premium)):not(:has-text("Wines, Beers"))')).toHaveCount(0);
+  // Nothing is blocked by health; alcohol stays off until the passenger opts in with "Wine".
+  await expect(page.locator('.op-meal.is-blocked:not(:has-text("Wines, Beers"))')).toHaveCount(0);
 
   await page.locator('.op-meal:not(.is-blocked)').first().click();
   await page.click('#placeOrderBtn');

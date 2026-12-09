@@ -1,6 +1,6 @@
 const { Server } = require('socket.io');
 const { isValidToken } = require('../middleware/crewAuth');
-const { verifyOrderToken } = require('../models/orderModel');
+const { ownsSeat } = require('../models/orderModel');
 const { seatExists } = require('../models/seatModel');
 
 let io = null;
@@ -21,7 +21,7 @@ function initSocket(httpServer) {
     socket.on('join:seat', (payload, ack) => {
       const { seatId, token } = payload || {};
       const respond = typeof ack === 'function' ? ack : () => {};
-      if (typeof seatId !== 'string' || !seatExists(seatId) || !verifyOrderToken(seatId, token)) {
+      if (typeof seatId !== 'string' || !seatExists(seatId) || !ownsSeat(seatId, token)) {
         return respond({ ok: false });
       }
       socket.join(`seat:${seatId}`);
@@ -49,4 +49,10 @@ function emitMenuChanged() {
   io.emit('menu:changed');
 }
 
-module.exports = { initSocket, emitOrderUpserted, emitOrderDeleted, emitMenuChanged };
+// The crew cleared every seat: open ordering pages go back to the seat picker.
+function emitSessionReset() {
+  if (!io) return;
+  io.emit('session:reset');
+}
+
+module.exports = { initSocket, emitOrderUpserted, emitOrderDeleted, emitMenuChanged, emitSessionReset };

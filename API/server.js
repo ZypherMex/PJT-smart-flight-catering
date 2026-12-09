@@ -22,6 +22,7 @@ const {
   addEmiratesMenuOnce,
   addWineCondition,
   retagSodiumOnce,
+  retagAllergensOnce,
 } = require('./db/migrate');
 
 const PORT = process.env.PORT || 3000;
@@ -74,6 +75,8 @@ const taggedCount = tagUnreviewedMenuItems();
 if (taggedCount) console.log(`Dish allergen/health tags inferred (${taggedCount} tags — pending staff review).`);
 const sodiumAdded = retagSodiumOnce();
 if (sodiumAdded) console.log(`High-sodium tag added to ${sodiumAdded} dishes (pending staff review).`);
+const reTagged = retagAllergensOnce();
+if (reTagged) console.log(`Allergen tags refreshed on ${reTagged} unreviewed dishes.`);
 
 // 0.0.0.0 so phones on the same Wi-Fi can reach the server, not just this machine.
 const HOST = process.env.HOST || '0.0.0.0';

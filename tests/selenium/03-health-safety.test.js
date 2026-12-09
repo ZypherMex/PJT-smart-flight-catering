@@ -75,7 +75,13 @@ test('row 17: ordering with no health conditions declared blocks nothing', async
   await type(driver, '#seatInput', seat);
   await click(driver, '#seatContinue');
   await waitCount(driver, '.op-meal', (n) => n > 0);
-  assert.equal(await (await driver.findElements({ css: '.op-meal.is-blocked' })).length, 0, 'nothing should be blocked with no declared conditions');
+  // Alcohol stays off until the passenger opts in with "Wine", so that one card is expected.
+  const blocked = [];
+  for (const card of await driver.findElements({ css: '.op-meal.is-blocked' })) {
+    const text = await card.getText();
+    if (!/Wines, Beers/.test(text)) blocked.push(text);
+  }
+  assert.equal(blocked.length, 0, 'nothing should be blocked with no declared conditions');
 
   await click(driver, '.op-meal:not(.is-blocked)');
   await click(driver, '#placeOrderBtn');

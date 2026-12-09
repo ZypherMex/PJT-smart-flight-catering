@@ -71,12 +71,16 @@ test('Economy: appetisers are allowed on top of the meal, up to two', async () =
   expect((await order(seat, group([main, ...starters]))).status).toBe(400);
 });
 
-test('Economy sees First and Business dishes marked, and cannot order them', async () => {
-  const seat = db.firstSeat(server.dbPath, 'Economy');
-  const m = await menu(seat);
-  const premium = m.categories.flatMap((c) => c.items).filter((i) => i.premiumOnly);
-  expect(premium.length).toBeGreaterThan(0);
-  const result = await order(seat, group([premium[0]]));
+test('Economy has its own menu: First and Business dishes are not listed or orderable', async () => {
+  const economySeat = db.firstSeat(server.dbPath, 'Economy');
+  const economy = await menu(economySeat);
+  const economyNames = new Set(economy.categories.flatMap((c) => c.items).map((i) => i.name));
+  expect(economy.categories.flatMap((c) => c.items).some((i) => i.premiumOnly)).toBe(false);
+
+  const first = await menu(db.firstSeat(server.dbPath, 'First'));
+  const firstOnly = first.categories.flatMap((c) => c.items).filter((i) => !economyNames.has(i.name));
+  expect(firstOnly.length).toBeGreaterThan(0);
+  const result = await order(economySeat, group([firstOnly[0]]));
   expect(result.status).toBe(400);
 });
 

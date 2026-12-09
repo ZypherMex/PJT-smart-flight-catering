@@ -59,6 +59,25 @@ function retagSodiumOnce() {
   return added;
 }
 
+// Re-reads every dish no one has reviewed yet with the fuller allergen rules
+// (gluten, dairy, eggs, nuts, soy, sesame, fish). Dishes staff have
+// reviewed in Admin are never touched.
+function retagAllergensOnce() {
+  if (db.prepare("SELECT 1 FROM meta WHERE name = 'allergens_retagged_v1'").get()) return 0;
+  const known = new Set(db.prepare('SELECT tag FROM restriction_tags').all().map((row) => row.tag));
+  const items = db.prepare('SELECT id, name, description, icon FROM menu_items WHERE tags_reviewed = 0').all();
+  const clear = db.prepare('DELETE FROM menu_item_tags WHERE item_id = ?');
+  const insert = db.prepare('INSERT OR IGNORE INTO menu_item_tags (item_id, tag) VALUES (?, ?)');
+  db.transaction(() => {
+    for (const item of items) {
+      clear.run(item.id);
+      for (const tag of inferItemTags(item)) if (known.has(tag)) insert.run(item.id, tag);
+    }
+    db.prepare("INSERT INTO meta (name, value) VALUES ('allergens_retagged_v1', '1')").run();
+  })();
+  return items.length;
+}
+
 // Maps the menu's existing section names onto the five ordering categories.
 // Only fills rows with no category yet, so admin edits are never overwritten.
 function backfillMenuCategories() {
@@ -357,4 +376,5 @@ module.exports = {
   migrateFlightColumns,
   addWineCondition,
   retagSodiumOnce,
+  retagAllergensOnce,
 };

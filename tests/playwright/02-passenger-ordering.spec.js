@@ -82,7 +82,7 @@ test('rows 11-13: place an order, one dish per category, and it survives a reloa
   await expect(page.locator('#statusCard')).toContainText(/ordered/i);
 });
 
-test('row 14: a second device on the same seat is told it already has an order', async () => {
+test('row 14: a second device on the same seat is refused, and cannot touch the first order', async () => {
   const seat = db.firstSeat(server.dbPath, 'Economy');
   await freshVisit(page, `${server.baseUrl}/order.html`);
   await enterSeat(page, seat);
@@ -93,10 +93,8 @@ test('row 14: a second device on the same seat is told it already has an order',
 
   await pageB.goto(`${server.baseUrl}/order.html`);
   await enterSeat(pageB, seat);
-  await expect(pageB.locator('.op-meal').first()).toBeVisible();
-  await pageB.locator('.op-meal:not(.is-blocked)').first().click();
-  await pageB.click('#placeOrderBtn');
-  await expect(pageB.locator('#notices')).toContainText(/already has an order/i);
+  await expect(pageB.locator('#seatError')).toContainText(/already taken/i);
+  await expect(pageB.locator('#detailSections')).toBeHidden();
 });
 
 test('row 15: a dish marked unavailable updates the open order page live', async () => {

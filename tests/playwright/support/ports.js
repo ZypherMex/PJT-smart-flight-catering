@@ -12,4 +12,5 @@ module.exports = {
   qrNetwork: 4208,
   platform: 4209,
   orderRules: 4210,
+  session: 4211,
 };

@@ -37,3 +37,10 @@ export async function randomizeAllPreferences(haul, time) {
   if (!res.ok) throw new Error(`Randomize preferences failed: ${res.status}`);
   return res.json();
 }
+
+// Crew only. Clears every order, seat claim and saved condition on the flight.
+export async function resetAllSeats() {
+  const res = await fetch('/api/seats/reset-all', { method: 'POST', headers: crewHeaders() });
+  if (!res.ok) throw new Error(`Reset failed: ${res.status}`);
+  return res.json();
+}

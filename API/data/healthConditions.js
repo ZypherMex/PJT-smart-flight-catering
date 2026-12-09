@@ -43,21 +43,24 @@ const BUILTIN_CONDITIONS = [
 // defaults, deliberately conservative (when a dish plausibly contains an
 // allergen, it is tagged) and flagged "needs review" until staff confirm them.
 const TAG_RULES = {
-  peanut: /peanut/,
-  tree_nut: /almond|pistachio|hazelnut|macadamia|walnut|cashew|pecan|frangipane/,
-  egg: /\begg|omelette|frittata|bayd|anglaise|frangipane|waffle|cr[eê]pe|mousse/,
-  dairy: /paneer|feta|rasmalai|rabri|halloumi|haloumi|labneh|scone|cheese|mozzarella|parmesan|cream|yoghurt|yogurt|milk|butter|beurre|ashta|mousse|waffle|cr[eê]pe|omelette|anglaise|chocolate|ganache|kunafe|frangipane/,
-  gluten: /bread|\bpav\b|toast|sandwich|\brye\b|waffle|cr[eê]pe|noodle|\bpie\b|\btart\b|maamoul|frangipane|pizza|pastry|biscuit|blini|melba|cracker|barley|fatayer|spring roll|kunafe|crumble/,
-  soy: /\bsoy|tofu|bean curd/,
-  sesame: /sesame|tahini|houmous|hummus|baba ghanou|zaatar|za'atar/,
-  meat: /mutton|veal|mortadella|coppa|tikka|kabob|joojeh|shish|momawash|murgh|salounah|chicken|beef|lamb|turkey|sausage|chipolata|bresaola|wagyu|kebab|rasher|\bham\b|bacon|\bmeat\b/,
-  fish: /halibut|lobster|kingfish|crab|machbous|seafood|salmon|trout|caviar|\bfish\b|tuna|prawn|shrimp/,
-  pork: /\bpork\b|bacon|\bham\b|pancetta/,
+  peanut: /peanut|groundnut/,
+  tree_nut: /almond|pistachio|hazelnut|macadamia|walnut|cashew|pecan|frangipane|baklawa|baklava|praline|marzipan|pesto|\bnuts?\b/,
+  egg: /\begg|omelette|frittata|bayd|anglaise|frangipane|waffle|cr[eê]pe|mousse|quiche|custard|cake|muffin|brioche|meringue|mayonnaise|aioli|french toast|rancheros|akuri|burji|bhurji|pancake|tonka|mfarakeh/,
+  dairy: /paneer|feta|rasmalai|rabri|halloumi|haloumi|labneh|scone|cheese|mozzarella|parmesan|cream|yoghurt|yogurt|milk|butter|beurre|ashta|mousse|waffle|cr[eê]pe|omelette|anglaise|chocolate|ganache|kunafe|frangipane|custard|quiche|korma|ghee|latte|cappuccino|red leicester|cake|muffin|baklawa|croissant|brioche|pudding|smoothie|lazeez|akuri|burji|bhurji|mfarakeh/,
+  gluten: /bread|\bpav\b|toast|sandwich|\brye\b|waffle|cr[eê]pe|noodle|\bpie\b|\btart\b|maamoul|frangipane|pizza|pastry|pastries|biscuit|blini|melba|cracker|barley|fatayer|spring roll|kunafe|crumble|scone|muffin|cake|croissant|brioche|paratha|naan|\broll\b|quiche|baklawa|baklava|orzo|couscous|pasta|dumpling|cereal|granola|\boat|wheat|flour|dosa|\bbun\b|slider|pancake|momawash/,
+  soy: /\bsoy|tofu|bean curd|edamame|miso|teriyaki/,
+  sesame: /sesame|tahini|houmous|hummus|baba ghanou|zaatar|za'atar|muhammara|mezze|arabic dips/,
+  meat: /mutton|veal|mortadella|coppa|tikka|kabob|joojeh|shish|momawash|murgh|salounah|chicken|beef|lamb|turkey|sausage|chipolata|bresaola|wagyu|kebab|rasher|\bham\b|bacon|\bmeat\b|kofta|chebab|deli|slider|mixed grill|achari|handi|dhaniya/,
+  fish: /halibut|lobster|kingfish|crab|prawn|shrimp|seafood|salmon|trout|caviar|\bfish\b|tuna|anchov|sardine|\bcod\b|scallop|mussel|oyster|langoustine/,
+  pork: /\bpork\b|bacon|\bham\b|pancetta|mortadella|coppa/,
   alcohol: /champagne|\bwine\b|\bport\b/,
-  high_sugar: /compote|jell(y|ies)|caramel|syrup|maamoul|waffle|mousse|ganache|chocolate/,
-  high_sodium: /kebab|kofta|soup|sandwich|noodle|marinad|paella|houmous|hummus|\bjus\b|bresaola|caviar|sausage|chipolata|rasher|cheese|pizza|\bpie\b|soy chilli|antipasti|zaatar/,
-  high_fat: /cheese|cream|butter|beurre|\bpie\b|ganache|pizza|frangipane|waffle/,
+  high_sugar: /compote|jell(y|ies)|caramel|syrup|maamoul|waffle|mousse|ganache|chocolate|cake|baklawa|rasmalai|pudding|custard|\bjuice|lemonade|smoothie|\bdate/,
+  high_sodium: /kebab|kofta|soup|sandwich|noodle|marinad|paella|houmous|hummus|\bjus\b|bresaola|caviar|sausage|chipolata|rasher|cheese|pizza|\bpie\b|soy chilli|antipasti|zaatar|broth|consomm|deli|slider|miso|chaat|achari/,
+  high_fat: /cheese|cream|butter|beurre|\bpie\b|ganache|pizza|frangipane|waffle|korma|lazeez|ghee|fried|mixed grill/,
 };
+
+// The tags shown to passengers as "Contains: ..." on every dish.
+const ALLERGEN_TAGS = ['peanut', 'tree_nut', 'egg', 'dairy', 'gluten', 'soy', 'sesame', 'fish'];
 
 const ICON_TAGS = {
   champagne: ['alcohol'],
@@ -80,4 +83,4 @@ function inferItemTags({ name, description, icon }) {
   return [...tags];
 }
 
-module.exports = { RESTRICTION_TAGS, BUILTIN_CONDITIONS, inferItemTags };
+module.exports = { RESTRICTION_TAGS, BUILTIN_CONDITIONS, ALLERGEN_TAGS, inferItemTags };

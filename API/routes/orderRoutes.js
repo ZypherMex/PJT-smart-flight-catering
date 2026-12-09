@@ -4,6 +4,8 @@ const {
   getPortalMenuHandler,
   placeOrderHandler,
   getMyOrderHandler,
+  claimSeatHandler,
+  releaseClaimHandler,
   listOrdersHandler,
   updateStatusHandler,
   deleteOrderHandler,
@@ -24,6 +26,8 @@ const orderLimiter = rateLimit({
 router.get('/portal/menu', getPortalMenuHandler);
 router.post('/orders', orderLimiter, placeOrderHandler);
 router.get('/orders/seat/:seatId', getMyOrderHandler);
+router.post('/seats/:seatId/claim', orderLimiter, claimSeatHandler);
+router.delete('/seats/:seatId/claim', releaseClaimHandler);
 
 router.get('/orders', requireCrew, listOrdersHandler);
 router.patch('/orders/:id/status', requireCrew, updateStatusHandler);

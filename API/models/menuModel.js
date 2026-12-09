@@ -1,4 +1,5 @@
 const db = require('../db/connection');
+const { allergensForItems } = require('./allergens');
 
 function getMenu(classType, haulLength) {
   const sections = db
@@ -11,16 +12,20 @@ function getMenu(classType, haulLength) {
     .all(classType, haulLength);
 
   const getItems = db.prepare(
-    `SELECT id, name, description, dietary_tag AS dietaryTag, icon, image_url AS imageUrl
+    `SELECT id, name, description, dietary_tag AS dietaryTag, icon, image_url AS imageUrl, course
      FROM menu_items
      WHERE section_id = ?
      ORDER BY sort_order`
   );
 
-  return sections.map((section) => ({
-    sectionName: section.sectionName,
-    items: getItems.all(section.id),
-  }));
+  return sections.map((section) => {
+    const items = getItems.all(section.id);
+    const allergens = allergensForItems(items.map((item) => item.id));
+    return {
+      sectionName: section.sectionName,
+      items: items.map((item) => ({ ...item, allergens: allergens.get(item.id) || [] })),
+    };
+  });
 }
 
 // Flat list of every menu item for a class+haul, across all sections —

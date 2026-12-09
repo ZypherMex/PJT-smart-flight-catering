@@ -10,6 +10,7 @@ function open(dbPath) {
 function resetOrders(dbPath) {
   const db = open(dbPath);
   db.prepare('DELETE FROM orders').run();
+  db.prepare('DELETE FROM seat_claims').run();
   db.close();
 }
 

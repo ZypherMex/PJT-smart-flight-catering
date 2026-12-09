@@ -2,6 +2,9 @@ const { seatExists } = require('../models/seatModel');
 const { getPreferences, upsertPreferences, randomizeAllPreferences } = require('../models/preferenceModel');
 const { getPreferenceGroups } = require('../models/healthConditionModel');
 const { MAX_CONDITIONS } = require('../config');
+const { resetAllSeats, getOrderBySeat } = require('../models/orderModel');
+const { emitOrderDeleted, emitSessionReset } = require('../realtime/socket');
+const { getMealServices } = require('../models/servedMeals');
 
 const VALID_HAULS = ['shortHaul', 'mediumHaul', 'longHaul'];
 const VALID_TIMES = ['breakfast', 'lunchDinner', 'eveningSnack'];
@@ -67,7 +70,15 @@ function getPreferencesHandler(req, res) {
   if (!seatExists(seatId)) {
     return res.status(404).json({ error: `Unknown seat: ${seatId}` });
   }
-  res.json(getPreferences(seatId));
+  // The crew panel also shows what this seat has actually ordered.
+  const order = getOrderBySeat(seatId);
+  res.json({
+    ...getPreferences(seatId),
+    order: order
+      ? { status: order.status, passengerName: order.passengerName, placedAt: order.placedAt, items: order.items }
+      : null,
+    servedMeals: getMealServices(),
+  });
 }
 
 function putPreferencesHandler(req, res) {
@@ -95,4 +106,12 @@ function randomizeAllHandler(req, res) {
   res.json({ updatedCount });
 }
 
-module.exports = { getPreferencesHandler, putPreferencesHandler, randomizeAllHandler };
+// Starts the whole flight over: every order, claim and saved condition is cleared.
+function resetAllHandler(req, res) {
+  const removed = resetAllSeats();
+  removed.forEach(emitOrderDeleted);
+  emitSessionReset();
+  res.json({ clearedOrders: removed.length });
+}
+
+module.exports = { getPreferencesHandler, putPreferencesHandler, randomizeAllHandler, resetAllHandler };

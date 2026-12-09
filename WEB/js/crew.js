@@ -1,4 +1,4 @@
-import { verifyCrewSession, logoutCrew, getCrewToken } from './crewAuth.js';
+import { verifyCrewSession, logoutCrew, getCrewToken, crewHeaders } from './crewAuth.js';
 import { mountCrewNav } from './crewNav.js';
 import { escapeHtml } from './util.js';
 import { ApiError, getHealthConditions, getFlightSettings } from './orderApi.js';
@@ -36,6 +36,34 @@ const orders = new Map(); // order id -> latest order
 const rows = new Map(); // order id -> its DOM element
 const pendingFlash = new Set(); // order ids changed by a live event, highlighted once on next render
 const filters = { search: '', classType: '', condition: '', status: '', descending: false };
+
+// Opens a PDF of all orders (or the chosen cabin class) so the crew can print
+// or save it once everyone has ordered.
+async function printOrders() {
+  const button = $('printBtn');
+  button.disabled = true;
+  const popup = window.open('', '_blank'); // opened first so the browser doesn't block it
+  try {
+    const query = filters.classType ? `?classType=${encodeURIComponent(filters.classType)}` : '';
+    const res = await fetch(`/api/admin/export/orders.pdf${query}`, { headers: crewHeaders() });
+    if (!res.ok) throw new Error(`Export failed (${res.status})`);
+    const url = URL.createObjectURL(await res.blob());
+    if (popup) {
+      popup.location.href = url;
+    } else {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'orders.pdf';
+      link.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+  } catch (err) {
+    if (popup) popup.close();
+    window.alert('Could not create the PDF. Is the server running?');
+  } finally {
+    button.disabled = false;
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Rendering
@@ -329,6 +357,7 @@ function bindEvents() {
     filters.condition = event.target.value;
     render();
   });
+  $('printBtn').addEventListener('click', printOrders);
   $('sortBtn').addEventListener('click', () => {
     filters.descending = !filters.descending;
     render();

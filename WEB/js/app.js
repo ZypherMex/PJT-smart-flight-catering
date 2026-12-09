@@ -1,4 +1,4 @@
-import { getGridConfig, getAllSeats, randomizeAllPreferences } from './api.js';
+import { getGridConfig, getAllSeats, randomizeAllPreferences, resetAllSeats } from './api.js';
 import { renderSeatMap, highlightSelectedSeat, setSeatHasPrefs } from './seatGrid.js';
 import { openCrewPanel, closeCrewPanel } from './crewPanel.js';
 import { verifyCrewSession } from './crewAuth.js';
@@ -67,6 +67,27 @@ async function onRandomizeClick() {
   }
 }
 
+async function onResetClick() {
+  const confirmed = window.confirm(
+    'This clears EVERY seat: all orders, seat claims and saved allergy, medical and dining details. Passengers will have to start again. Continue?'
+  );
+  if (!confirmed) return;
+
+  const btn = document.getElementById('resetBtn');
+  btn.disabled = true;
+  try {
+    const { clearedOrders } = await resetAllSeats();
+    await refreshSeatIndicators();
+    closeCrewPanel();
+    window.alert(`All seats cleared (${clearedOrders} order${clearedOrders === 1 ? '' : 's'} removed).`);
+  } catch (err) {
+    console.error(err);
+    window.alert('Failed to clear the seats. Is the server running?');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 // The page-level haul/time selectors only exist in crew mode, where they only
 // drive the bulk randomizer.
 function wireCrewControls() {
@@ -83,6 +104,7 @@ function wireCrewControls() {
   });
 
   document.getElementById('randomizeBtn').addEventListener('click', onRandomizeClick);
+  document.getElementById('resetBtn').addEventListener('click', onResetClick);
 }
 
 document.addEventListener('panel-closed', () => {

@@ -7,6 +7,7 @@
     "start": "node API/server.js",
     "dev": "nodemon API/server.js",
     "optimize-images": "node API/scripts/optimizeMenuImages.js",
+    "allergen-report": "node API/scripts/allergenReport.js",
     "backup": "node API/scripts/backupDatabase.js",
     "test:selenium": "node --test --test-concurrency=3",
     "test:playwright": "playwright test -c tests/playwright",

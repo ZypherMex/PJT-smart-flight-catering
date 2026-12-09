@@ -41,21 +41,8 @@ input.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') trySubmit();
 });
 
-// "My Order" has no login of its own — ownership is the token order.js already
-// stored alongside the remembered seat, so this just jumps straight there.
-function readRememberedSeat() {
-  try {
-    return localStorage.getItem('meal.seat');
-  } catch (err) {
-    return null;
-  }
-}
-
 document.getElementById('myOrderCard').addEventListener('click', () => {
-  const seat = readRememberedSeat();
-  if (seat) {
-    window.location.href = `order.html?seat=${encodeURIComponent(seat)}`;
-    return;
-  }
-  document.getElementById('myOrderNotice').hidden = false;
+  // Always opens the read-only order view; it says "You haven't ordered anything
+  // yet" itself when this device has no order.
+  window.location.href = 'order.html?my=1';
 });

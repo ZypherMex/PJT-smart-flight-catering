@@ -10,6 +10,7 @@ const { checkConditionChoice } = require('./healthConditionModel');
 const { getServedCategories } = require('./servedMeals');
 const { upsertPreferences } = require('./preferenceModel');
 const { getRules, checkOrderRules } = require('./orderRules');
+const { allergensForItems, allergensForCopies } = require('./allergens');
 
 const CATEGORIES = ['snack', 'breakfast', 'lunch', 'dinner', 'beverage'];
 const STATUSES = ['pending', 'preparing', 'prepared', 'delivered', 'completed'];
@@ -126,6 +127,62 @@ function verifyOrderToken(seatId, token) {
 }
 
 // ---------------------------------------------------------------------------
+// Seat claims: one device per seat. Picking a seat claims it for that device
+// (its token); any other device is refused until the seat is released, the
+// claim goes stale (no order placed), or the crew resets the flight.
+// ---------------------------------------------------------------------------
+
+const CLAIM_TTL_MINUTES = Number(process.env.SEAT_CLAIM_MINUTES) || 30;
+
+// The token that owns a seat right now, or null when the seat is free. A claim
+// with no order behind it expires so an abandoned phone cannot block a seat.
+function ownerToken(seatId) {
+  const order = db.prepare('SELECT edit_token FROM orders WHERE seat_id = ?').get(seatId);
+  if (order) return order.edit_token;
+  const claim = db
+    .prepare(
+      `SELECT token FROM seat_claims WHERE seat_id = ?
+       AND claimed_at > datetime('now', ?)`
+    )
+    .get(seatId, `-${CLAIM_TTL_MINUTES} minutes`);
+  return claim ? claim.token : null;
+}
+
+// True when this token owns the seat (it holds the order, or the live claim).
+function ownsSeat(seatId, token) {
+  const owner = ownerToken(seatId);
+  return !!owner && safeEqual(owner, token);
+}
+
+function claimSeat(seatId, token, passengerName) {
+  const seat = getSeat(seatId);
+  if (!seat) throw new HttpError(404, `Unknown seat: ${seatId}`);
+  const owner = ownerToken(seatId);
+  if (owner && !safeEqual(owner, token)) {
+    throw new HttpError(409, `Seat ${seat.seatId} is already taken on another device. Pick a different seat, or ask the cabin crew.`, {
+      code: 'seat_taken',
+    });
+  }
+  const mine = owner || crypto.randomBytes(16).toString('hex');
+  const name = typeof passengerName === 'string' ? passengerName.trim().slice(0, MAX_NAME_LENGTH) || null : null;
+  db.prepare(
+    `INSERT INTO seat_claims (seat_id, token, passenger_name, claimed_at) VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(seat_id) DO UPDATE SET token = excluded.token, passenger_name = excluded.passenger_name, claimed_at = CURRENT_TIMESTAMP`
+  ).run(seatId, mine, name);
+  return { token: mine };
+}
+
+// Lets go of a seat the passenger never ordered on (Change seat). A seat with an
+// order stays theirs until the crew releases it.
+function releaseClaim(seatId, token) {
+  if (db.prepare('SELECT 1 FROM orders WHERE seat_id = ?').get(seatId)) return false;
+  const claim = db.prepare('SELECT token FROM seat_claims WHERE seat_id = ?').get(seatId);
+  if (!claim || !safeEqual(claim.token, token)) return false;
+  db.prepare('DELETE FROM seat_claims WHERE seat_id = ?').run(seatId);
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // The passenger's menu: five categories for their class + haul, with each dish
 // flagged sold-out / conflicting so the UI can grey it out and say why.
 // ---------------------------------------------------------------------------
@@ -163,6 +220,7 @@ function getPortalMenu(seatId, haulLength, conditionIds = [], excludeOrderId = n
   }
 
   const dishes = listDishes(seat.classType, haulLength);
+  const allergenMap = allergensForItems(dishes.flatMap((dish) => dish.ids));
   const categories = getServedCategories().map((category) => ({
     category,
     items: dishes
@@ -181,36 +239,10 @@ function getPortalMenu(seatId, haulLength, conditionIds = [], excludeOrderId = n
           soldOut: isSoldOut(dish, used),
           remaining: dish.stockQty === null ? null : Math.max(0, dish.stockQty - used),
           conflicts: dishConflicts(dish, conditionIds),
+          allergens: allergensForCopies(dish.ids, allergenMap),
         };
       }),
   }));
-
-  // Economy passengers also see the First and Business dishes, marked as not
-  // available to them, so they know what the premium cabins are served.
-  if (seat.classType === 'Economy') {
-    const own = new Set(dishes.map((dish) => `${dish.category}|${dish.name.trim().toLowerCase()}`));
-    const premium = listDishes('First', haulLength).filter(
-      (dish) => !own.has(`${dish.category}|${dish.name.trim().toLowerCase()}`)
-    );
-    for (const group of categories) {
-      for (const dish of premium.filter((candidate) => candidate.category === group.category)) {
-        group.items.push({
-          id: dish.id,
-          category: dish.category,
-          name: dish.name,
-          course: dish.course || 'main',
-          description: dish.description,
-          dietaryTag: dish.dietaryTag,
-          imageUrl: dish.imageUrl,
-          thumbUrl: thumbFor(dish.imageUrl),
-          soldOut: false,
-          remaining: null,
-          conflicts: [],
-          premiumOnly: true,
-        });
-      }
-    }
-  }
 
   return { seat, haulLength, categories, rules: getRules(seat.classType, haulLength) };
 }
@@ -272,20 +304,19 @@ const placeTransaction = db.transaction((input) => {
   const { name, haulLength, conditions, picks } = validateInput(input, seat);
 
   const existing = db.prepare('SELECT * FROM orders WHERE seat_id = ?').get(seat.seatId);
-  // A completed order is finished business: the seat is free again for a new
-  // order (the same passenger reordering, or a new one), no crew action
-  // needed. Ownership of the old, finished order no longer matters.
+  // One device per seat: whoever claimed the seat (or placed its order) owns it.
+  const owner = ownerToken(seat.seatId);
+  if (owner && !safeEqual(owner, input.token)) {
+    throw new HttpError(
+      403,
+      'This seat already has an order. Use the device that placed it, or ask the cabin crew for help.'
+    );
+  }
+  // A finished order stays on the seat for the crew's records; its owner may
+  // order again (it is replaced), nobody else can.
   const reusingCompletedSeat = !!existing && existing.status === 'completed';
-  if (existing && !reusingCompletedSeat) {
-    if (!safeEqual(existing.edit_token, input.token)) {
-      throw new HttpError(
-        403,
-        'This seat already has an order. Use the device that placed it, or ask the cabin crew for help.'
-      );
-    }
-    if (existing.status !== 'pending') {
-      throw new HttpError(409, 'Your order is already being prepared and can no longer be changed.');
-    }
+  if (existing && !reusingCompletedSeat && existing.status !== 'pending') {
+    throw new HttpError(409, 'Your order is already being prepared and can no longer be changed.');
   }
 
   const problems = [];
@@ -348,12 +379,13 @@ const placeTransaction = db.transaction((input) => {
     // and conditions cascade away with it) so the new one starts clean —
     // same effect as the crew manually releasing the seat, just automatic.
     if (reusingCompletedSeat) db.prepare('DELETE FROM orders WHERE id = ?').run(existing.id);
-    token = crypto.randomBytes(16).toString('hex');
+    token = owner || crypto.randomBytes(16).toString('hex');
     orderId = db
       .prepare('INSERT INTO orders (seat_id, passenger_name, class_type, haul_length, edit_token) VALUES (?, ?, ?, ?, ?)')
       .run(seat.seatId, name, seat.classType, haulLength, token).lastInsertRowid;
   }
 
+  db.prepare('DELETE FROM seat_claims WHERE seat_id = ?').run(seat.seatId); // the order itself now holds the seat
   const insertItem = db.prepare('INSERT INTO order_items (order_id, category, menu_item_id) VALUES (?, ?, ?)');
   for (const { category, itemId } of resolved) insertItem.run(orderId, category, itemId);
 
@@ -396,10 +428,27 @@ function deleteOrder(orderId) {
   const order = getOrderById(orderId);
   if (!order) throw new HttpError(404, `Unknown order: ${orderId}`);
   db.prepare('DELETE FROM orders WHERE id = ?').run(orderId);
+  db.prepare('DELETE FROM seat_claims WHERE seat_id = ?').run(order.seatId);
   return order;
 }
 
+// Clears every seat back to a fresh start: all orders, claims and saved
+// conditions/preferences. Returns the orders that were removed.
+function resetAllSeats() {
+  const removed = listOrders();
+  db.transaction(() => {
+    db.exec(
+      `DELETE FROM orders;
+       DELETE FROM seat_claims;
+       DELETE FROM seat_conditions;
+       DELETE FROM seat_preferences;`
+    );
+  })();
+  return removed;
+}
+
 module.exports = {
+  resetAllSeats,
   CATEGORIES,
   STATUSES,
   CLASS_TYPES,
@@ -410,6 +459,9 @@ module.exports = {
   getOrderBySeat,
   listOrders,
   verifyOrderToken,
+  claimSeat,
+  releaseClaim,
+  ownsSeat,
   setStatus,
   deleteOrder,
 };

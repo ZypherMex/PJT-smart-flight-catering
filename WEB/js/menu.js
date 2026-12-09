@@ -29,18 +29,49 @@ function renderDishCard(item) {
     <div class="dish-body">
       <div class="dish-name">${item.name}${badge}</div>
       ${item.description ? `<p class="dish-desc">${item.description}</p>` : ''}
+      ${item.allergens && item.allergens.length ? `<p class="dish-allergens">Contains: ${item.allergens.join(', ')}</p>` : ''}
     </div>
   </div>`;
 }
 
+const COURSE_LABELS = {
+  main: 'Main course',
+  appetiser: 'Appetisers',
+  side: 'Sides',
+  bread: 'Bread',
+  dessert: 'Desserts',
+  cheese: 'Cheese',
+  chocolate: 'Chocolates',
+  snack: 'Snacks',
+  drink: 'Drinks',
+};
+
+function renderRow(items) {
+  return `<div class="dish-row-wrap">
+      <button type="button" class="dish-scroll-btn dish-scroll-prev" aria-label="Scroll left">&#8249;</button>
+      <div class="dish-row">${items.map(renderDishCard).join('')}</div>
+      <button type="button" class="dish-scroll-btn dish-scroll-next" aria-label="Scroll right">&#8250;</button>
+    </div>`;
+}
+
+// A meal's dishes are split by course (main course, desserts, cheese...) so a
+// cheese board or fruit never sits among the main dishes.
 function renderSection(section) {
+  const groups = new Map();
+  for (const item of section.items) {
+    const course = item.course || 'main';
+    if (!groups.has(course)) groups.set(course, []);
+    groups.get(course).push(item);
+  }
+  const order = Object.keys(COURSE_LABELS);
+  const courses = [...groups.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const body =
+    courses.length === 1
+      ? renderRow(section.items)
+      : courses.map((course) => `<h3 class="menu-course-title">${COURSE_LABELS[course] || course}</h3>${renderRow(groups.get(course))}`).join('');
   return `<section class="menu-section">
     <h2 class="menu-section-title">${section.sectionName}</h2>
-    <div class="dish-row-wrap">
-      <button type="button" class="dish-scroll-btn dish-scroll-prev" aria-label="Scroll left">&#8249;</button>
-      <div class="dish-row">${section.items.map(renderDishCard).join('')}</div>
-      <button type="button" class="dish-scroll-btn dish-scroll-next" aria-label="Scroll right">&#8250;</button>
-    </div>
+    ${body}
   </section>`;
 }
 

@@ -1,5 +1,5 @@
 import { escapeHtml } from './util.js';
-import { ApiError, getHealthConditions, getSeatInfo, getPortalMenu, placeOrder, getMyOrder, getFlightSettings } from './orderApi.js';
+import { ApiError, getHealthConditions, getSeatInfo, getPortalMenu, placeOrder, getMyOrder, getFlightSettings, claimSeat, releaseSeatClaim } from './orderApi.js';
 import { recommendMeal } from './recommendApi.js';
 import { getGridConfig, getAllSeats } from './api.js';
 import { renderSeatMap, renderVerticalSeatMap } from './seatGrid.js';
@@ -69,6 +69,7 @@ const state = {
   notices: [],
   busy: false,
   ai: { loading: false, result: null, error: null },
+  myMode: false, // true on the "My order" view: shows the order status only
   aiAvailable: null, // null until the server says; false when no AI key is set up
 };
 
@@ -400,6 +401,7 @@ function mealCard(item) {
       <span class="op-meal-name">${escapeHtml(item.name)}</span>
       ${tag}
       ${item.description ? `<span class="op-meal-desc">${escapeHtml(item.description)}</span>` : ''}
+      ${item.allergens && item.allergens.length ? `<span class="op-meal-allergens">Contains: ${item.allergens.map(escapeHtml).join(', ')}</span>` : ''}
       ${note}
       ${blocked ? '' : `<span class="op-meal-action">${selected ? 'Remove' : 'Add'}</span>`}
     </span>
@@ -511,7 +513,7 @@ function renderStatus() {
 
   card.innerHTML = `
     <div class="op-status-head">
-      <span class="op-ordered-badge">Ordered &#10003;</span>
+      <span class="op-ordered-badge">${order.status === 'completed' ? 'Completed' : 'Ordered'} &#10003;</span>
       <span class="op-status-seat">Seat ${escapeHtml(order.seatId)}</span>
     </div>
     <ol class="op-steps">${STATUS_STEPS.map(
@@ -520,7 +522,8 @@ function renderStatus() {
     ).join('')}</ol>
     <p class="op-status-text">${STATUS_TEXT[order.status]}</p>
     <ul class="op-order-list">${meals}</ul>
-    ${order.status === 'completed' ? '<p class="op-status-text op-status-reorder">Ready for another order? Choose below and tap <strong>Place New Order</strong>.</p>' : ''}`;
+    ${order.status === 'completed' && state.myMode ? '<p class="op-status-text op-status-reorder"><a class="op-btn op-btn-small" href="order.html">Order again</a></p>' : ''}
+    ${order.status === 'completed' && !state.myMode ? '<p class="op-status-text op-status-reorder">Ready for another order? Choose below and tap <strong>Place New Order</strong>.</p>' : ''}`;
   card.hidden = false;
 }
 
@@ -646,25 +649,24 @@ async function submitSeat(rawSeat) {
   $('seatContinue').disabled = true;
   try {
     const seat = await getSeatInfo(seatId);
+    const name = $('nameInput').value.trim() || store.get('meal.name') || '';
+    // One device per seat: this fails with a 409 if another device holds it.
+    const claim = await claimSeat(seat.seatId, store.get(`meal.token.${seat.seatId}`), name);
     resetForSeat();
     state.seatId = seat.seatId;
     state.seat = seat;
-    state.name = $('nameInput').value.trim() || store.get('meal.name') || '';
+    state.name = name;
     store.set('meal.seat', seat.seatId);
     if (state.name) store.set('meal.name', state.name);
 
-    state.token = store.get(`meal.token.${seat.seatId}`);
-    if (state.token) {
-      try {
-        const { order } = await getMyOrder(seat.seatId, state.token);
-        hydrateFromOrder(order);
-      } catch (err) {
-        // The order was released or the token is stale — start fresh on this seat.
-        if (err instanceof ApiError && (err.status === 404 || err.status === 403)) {
-          store.remove(`meal.token.${seat.seatId}`);
-          state.token = null;
-        }
-      }
+    state.token = claim.token;
+    store.set(`meal.token.${seat.seatId}`, claim.token);
+    try {
+      const { order } = await getMyOrder(seat.seatId, state.token);
+      hydrateFromOrder(order);
+    } catch (err) {
+      // 404 just means no order yet on this seat; anything else is a real problem.
+      if (!(err instanceof ApiError && err.status === 404)) throw err;
     }
 
     renderAll();
@@ -682,6 +684,10 @@ async function submitSeat(rawSeat) {
 }
 
 function onChangeSeat() {
+  if (state.seatId && state.token && !state.order) {
+    releaseSeatClaim(state.seatId, state.token); // never ordered: free the seat for someone else
+    store.remove(`meal.token.${state.seatId}`);
+  }
   state.seat = null;
   state.seatId = null;
   resetForSeat();
@@ -828,7 +834,9 @@ async function resyncOrder() {
     applyLockState();
     renderActionBar();
   } catch (err) {
-    if (err instanceof ApiError && (err.status === 404 || err.status === 403)) releaseOrder();
+    // 404 with no order yet is normal (the seat is only claimed); it only means
+    // "released" when an order that was there has vanished.
+    if (err instanceof ApiError && (err.status === 403 || (err.status === 404 && state.order))) releaseOrder();
   }
 }
 
@@ -836,7 +844,7 @@ function joinSeatRoom() {
   if (!socket || !socket.connected || !state.seatId || !state.token) return;
   socket.emit('join:seat', { seatId: state.seatId, token: state.token }, (ack) => {
     if (ack && ack.ok) resyncOrder();
-    else releaseOrder(); // the token no longer matches an order: it was released
+    else if (state.order) releaseOrder(); // the token no longer matches an order: it was released
   });
 }
 
@@ -858,6 +866,18 @@ function connectSocket() {
     renderStatus();
     applyLockState();
     renderActionBar();
+  });
+
+  // The crew cleared the whole flight: forget this seat and start over.
+  socket.on('session:reset', () => {
+    if (state.myMode) {
+      showNoOrder();
+      return;
+    }
+    if (!state.seatId) return;
+    store.remove(`meal.token.${state.seatId}`);
+    onChangeSeat();
+    setNotices([{ type: 'info', text: 'The cabin crew has reset the flight. Please choose your seat again.' }]);
   });
 
   socket.on('order:deleted', ({ seatId }) => {
@@ -901,6 +921,39 @@ async function initSeatPicker() {
     const failed = '<div class="panel-placeholder">Could not load the seat map. You can still enter your seat number below.</div>';
     $('seatmap').innerHTML = failed;
     $('seatmapVertical').innerHTML = failed;
+  }
+}
+
+// "My order": a read-only look at this device's own order. It never opens the
+// menu: with no order it says so, with a finished one it says "Completed".
+function showNoOrder() {
+  state.order = null;
+  $('statusCard').innerHTML = `
+    <div class="op-status-head"><span class="op-ordered-badge op-badge-none">No order yet</span></div>
+    <p class="op-status-text">You haven't ordered anything yet.</p>
+    <p class="op-status-text"><a class="op-btn op-btn-small" href="order.html?pick=1">Order a meal</a></p>`;
+  $('statusCard').hidden = false;
+}
+
+async function showMyOrder() {
+  state.myMode = true;
+  $('seatCard').hidden = true;
+  $('detailSections').hidden = true;
+  $('actionBar').hidden = true;
+  const seatId = store.get('meal.seat');
+  const token = seatId && store.get(`meal.token.${seatId}`);
+  if (!token) return showNoOrder();
+  try {
+    const { order } = await getMyOrder(seatId, token);
+    state.seatId = seatId;
+    state.token = token;
+    state.order = order;
+    renderStatus();
+    joinSeatRoom();
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 403)) return showNoOrder();
+    $('statusCard').innerHTML = `<p class="op-status-text">${escapeHtml(friendlyError(err))}</p>`;
+    $('statusCard').hidden = false;
   }
 }
 
@@ -962,7 +1015,13 @@ async function init() {
   // survive a refresh. An explicit ?seat= (the map, or the "My Order" link)
   // always wins over both.
   const forcePicker = params.has('pick');
-  if (linkedSeat || forcePicker) window.history.replaceState(null, '', 'order.html'); // keep the address bar tidy
+  const myOrderView = params.has('my');
+  if (linkedSeat || forcePicker || myOrderView) window.history.replaceState(null, '', 'order.html'); // keep the address bar tidy
+
+  if (myOrderView) {
+    await showMyOrder();
+    return;
+  }
 
   if (linkedSeat) {
     $('seatInput').value = linkedSeat;

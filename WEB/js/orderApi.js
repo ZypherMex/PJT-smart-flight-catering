@@ -48,3 +48,12 @@ export function placeOrder(body, token) {
 export function getMyOrder(seatId, token) {
   return request('GET', `/api/orders/seat/${encodeURIComponent(seatId)}`, { token });
 }
+
+// Picking a seat holds it for this device. Another device gets a 409.
+export function claimSeat(seatId, token, passengerName) {
+  return request('POST', `/api/seats/${encodeURIComponent(seatId)}/claim`, { body: { passengerName }, token });
+}
+
+export function releaseSeatClaim(seatId, token) {
+  return request('DELETE', `/api/seats/${encodeURIComponent(seatId)}/claim`, { token }).catch(() => {});
+}

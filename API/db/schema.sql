@@ -117,6 +117,15 @@ CREATE TABLE IF NOT EXISTS order_items (
   PRIMARY KEY (order_id, menu_item_id)
 );
 
+-- Which device holds a seat before (and while) it orders: one device per seat.
+-- Once an order exists its edit_token is the owner; this row is dropped then.
+CREATE TABLE IF NOT EXISTS seat_claims (
+  seat_id        TEXT PRIMARY KEY REFERENCES seats(seat_id),
+  token          TEXT NOT NULL,
+  passenger_name TEXT,
+  claimed_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Snapshot of the passenger's conditions at order time (no FK on condition_id
 -- so renaming/deleting a condition later never rewrites order history).
 CREATE TABLE IF NOT EXISTS order_conditions (
