@@ -47,7 +47,8 @@ CREATE TABLE IF NOT EXISTS menu_items (
   category      TEXT,
   is_available  INTEGER NOT NULL DEFAULT 1,
   stock_qty     INTEGER,
-  tags_reviewed INTEGER NOT NULL DEFAULT 0
+  tags_reviewed INTEGER NOT NULL DEFAULT 0,
+  course        TEXT
 );
 
 -- One-off flags so data migrations run exactly once (e.g. copying the old
@@ -95,7 +96,8 @@ CREATE TABLE IF NOT EXISTS seat_conditions (
   PRIMARY KEY (seat_id, condition_id)
 );
 
--- Meal orders: one live order per seat, at most one item per category.
+-- Meal orders: one live order per seat; a seat can hold several dishes per category
+-- (the cabin's meal limits are enforced in models/orderRules.js).
 CREATE TABLE IF NOT EXISTS orders (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   seat_id        TEXT NOT NULL UNIQUE REFERENCES seats(seat_id),
@@ -112,7 +114,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   order_id     INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   category     TEXT NOT NULL CHECK(category IN ('snack','breakfast','lunch','dinner','beverage')),
   menu_item_id INTEGER NOT NULL REFERENCES menu_items(id),
-  PRIMARY KEY (order_id, category)
+  PRIMARY KEY (order_id, menu_item_id)
 );
 
 -- Snapshot of the passenger's conditions at order time (no FK on condition_id

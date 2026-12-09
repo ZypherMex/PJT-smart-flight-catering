@@ -48,12 +48,16 @@ function placedTime(order) {
 }
 
 function mealCell([category, label], order) {
-  const item = order.items[category];
-  if (!item) return `<div class="cr-meal" data-label="${label}"><span class="cr-dash" aria-label="Nothing ordered">-</span></div>`;
-  const thumb = item.thumbUrl
-    ? `<img src="${escapeHtml(item.thumbUrl)}" alt="" width="44" height="44" loading="lazy" decoding="async">`
-    : '<span class="cr-thumb-placeholder">&#127860;</span>';
-  return `<div class="cr-meal" data-label="${label}"><span class="cr-thumb">${thumb}</span><span class="cr-meal-name">${escapeHtml(item.name)}</span></div>`;
+  const items = order.items[category];
+  if (!items.length) return `<div class="cr-meal" data-label="${label}"><span class="cr-dash" aria-label="Nothing ordered">-</span></div>`;
+  return `<div class="cr-meal" data-label="${label}">${items
+    .map((item) => {
+      const thumb = item.thumbUrl
+        ? `<img src="${escapeHtml(item.thumbUrl)}" alt="" width="44" height="44" loading="lazy" decoding="async">`
+        : '<span class="cr-thumb-placeholder">&#127860;</span>';
+      return `<span class="cr-meal-line"><span class="cr-thumb">${thumb}</span><span class="cr-meal-name">${escapeHtml(item.name)}</span></span>`;
+    })
+    .join('')}</div>`;
 }
 
 function statusCell(order) {

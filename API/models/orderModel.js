@@ -9,6 +9,7 @@ const { listDishes } = require('./menuDishes');
 const { checkConditionChoice } = require('./healthConditionModel');
 const { getServedCategories } = require('./servedMeals');
 const { upsertPreferences } = require('./preferenceModel');
+const { getRules, checkOrderRules } = require('./orderRules');
 
 const CATEGORIES = ['snack', 'breakfast', 'lunch', 'dinner', 'beverage'];
 const STATUSES = ['pending', 'preparing', 'prepared', 'delivered', 'completed'];
@@ -43,9 +44,10 @@ function buildOrders(rows) {
 
   const items = db
     .prepare(
-      `SELECT oi.order_id AS orderId, oi.category, mi.id, mi.name, mi.image_url AS imageUrl
+      `SELECT oi.order_id AS orderId, oi.category, mi.id, mi.name, mi.course, mi.image_url AS imageUrl
        FROM order_items oi JOIN menu_items mi ON mi.id = oi.menu_item_id
-       WHERE oi.order_id IN (${placeholders})`
+       WHERE oi.order_id IN (${placeholders})
+       ORDER BY mi.sort_order, mi.id`
     )
     .all(...ids);
   const conditions = db
@@ -58,16 +60,17 @@ function buildOrders(rows) {
   const byOrder = new Map(
     rows.map((row) => [
       row.id,
-      { ...row, items: Object.fromEntries(CATEGORIES.map((category) => [category, null])), conditions: [] },
+      { ...row, items: Object.fromEntries(CATEGORIES.map((category) => [category, []])), conditions: [] },
     ])
   );
   for (const item of items) {
-    byOrder.get(item.orderId).items[item.category] = {
+    byOrder.get(item.orderId).items[item.category].push({
       id: item.id,
       name: item.name,
+      course: item.course || 'main',
       imageUrl: item.imageUrl,
       thumbUrl: thumbFor(item.imageUrl),
-    };
+    });
   }
   for (const condition of conditions) {
     byOrder.get(condition.orderId).conditions.push({ id: condition.id, label: condition.label });
@@ -159,7 +162,7 @@ function getPortalMenu(seatId, haulLength, conditionIds = [], excludeOrderId = n
     throw new HttpError(400, `"haul" must be one of ${HAUL_LENGTHS.join(', ')}`);
   }
 
-  const dishes = listDishes(seat.classType);
+  const dishes = listDishes(seat.classType, haulLength);
   const categories = getServedCategories().map((category) => ({
     category,
     items: dishes
@@ -170,6 +173,7 @@ function getPortalMenu(seatId, haulLength, conditionIds = [], excludeOrderId = n
           id: dish.id,
           category: dish.category,
           name: dish.name,
+          course: dish.course || 'main',
           description: dish.description,
           dietaryTag: dish.dietaryTag,
           imageUrl: dish.imageUrl,
@@ -181,7 +185,34 @@ function getPortalMenu(seatId, haulLength, conditionIds = [], excludeOrderId = n
       }),
   }));
 
-  return { seat, haulLength, categories };
+  // Economy passengers also see the First and Business dishes, marked as not
+  // available to them, so they know what the premium cabins are served.
+  if (seat.classType === 'Economy') {
+    const own = new Set(dishes.map((dish) => `${dish.category}|${dish.name.trim().toLowerCase()}`));
+    const premium = listDishes('First', haulLength).filter(
+      (dish) => !own.has(`${dish.category}|${dish.name.trim().toLowerCase()}`)
+    );
+    for (const group of categories) {
+      for (const dish of premium.filter((candidate) => candidate.category === group.category)) {
+        group.items.push({
+          id: dish.id,
+          category: dish.category,
+          name: dish.name,
+          course: dish.course || 'main',
+          description: dish.description,
+          dietaryTag: dish.dietaryTag,
+          imageUrl: dish.imageUrl,
+          thumbUrl: thumbFor(dish.imageUrl),
+          soldOut: false,
+          remaining: null,
+          conflicts: [],
+          premiumOnly: true,
+        });
+      }
+    }
+  }
+
+  return { seat, haulLength, categories, rules: getRules(seat.classType, haulLength) };
 }
 
 // ---------------------------------------------------------------------------
@@ -213,16 +244,22 @@ function validateInput(input, seat) {
   checkConditionChoice(uniqueConditionIds);
 
   if (typeof selections !== 'object' || selections === null || Array.isArray(selections)) {
-    throw new HttpError(400, '"selections" must be an object of category -> meal id');
+    throw new HttpError(400, '"selections" must be an object of category -> meal ids');
   }
   const picks = [];
-  for (const [category, itemId] of Object.entries(selections)) {
+  const seen = new Set();
+  for (const [category, value] of Object.entries(selections)) {
     if (!CATEGORIES.includes(category)) throw new HttpError(400, `Unknown category: ${category}`);
-    if (itemId === null || itemId === undefined) continue;
-    if (!Number.isInteger(itemId) || itemId <= 0) {
-      throw new HttpError(400, `Invalid meal id for ${category}`);
+    // One id or a list of ids per category.
+    for (const itemId of Array.isArray(value) ? value : [value]) {
+      if (itemId === null || itemId === undefined) continue;
+      if (!Number.isInteger(itemId) || itemId <= 0) {
+        throw new HttpError(400, `Invalid meal id for ${category}`);
+      }
+      if (seen.has(itemId)) continue;
+      seen.add(itemId);
+      picks.push({ category, itemId });
     }
-    picks.push({ category, itemId });
   }
   if (!picks.length) throw new HttpError(400, 'Select at least one meal before placing your order');
 
@@ -254,7 +291,7 @@ const placeTransaction = db.transaction((input) => {
   const problems = [];
   const resolved = [];
   const conditionIds = conditions.map((condition) => condition.id);
-  const dishes = listDishes(seat.classType);
+  const dishes = listDishes(seat.classType, haulLength);
   const served = new Set(getServedCategories());
 
   for (const { category, itemId } of picks) {
@@ -286,12 +323,15 @@ const placeTransaction = db.transaction((input) => {
       });
       continue;
     }
-    resolved.push({ category, itemId: dish.id });
+    resolved.push({ category, itemId: dish.id, course: dish.course });
   }
 
   if (problems.length) {
     throw new HttpError(422, 'Some selected meals cannot be ordered', { problems });
   }
+
+  const ruleProblems = checkOrderRules(seat.classType, haulLength, resolved);
+  if (ruleProblems.length) throw new HttpError(400, ruleProblems.join(' '), { code: 'order_limit' });
 
   let orderId;
   let token;

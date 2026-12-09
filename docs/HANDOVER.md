@@ -611,3 +611,9 @@ These replace any older description in this document.
 - Alcohol is blocked unless the passenger selects "Wine". Wine cannot be combined with Halal and does not count towards the condition limit.
 - Sodium tags are estimates from dish names and still need staff review.
 - AI suggestions return a ranked list with reasons, with no score or confidence value.
+
+## Menu and ordering limits (changed 2026-12-09)
+- The Emirates menu by cabin, flight length and meal is in `API/data/emiratesMenu.js`. It is added to the database once on startup (`addEmiratesMenuOnce`); dishes already on the menu are skipped, nothing old is removed.
+- The flight's length picks the menu again (short, medium or long haul). First and Business share one pool; Economy has its own and also sees the First/Business dishes marked "First & Business Class only".
+- Each dish has a `course` (main, appetiser, dessert, side, bread, cheese, chocolate, snack, drink). Limits per cabin are in `API/models/orderRules.js`: Economy 1 meal plus 2 appetisers; Business 1 meal (short) or 2 (medium, long); First 5. Two appetisers count as one meal in First and Business. Snacks and drinks are free.
+- An order can hold several dishes per category (`order_items` key is now order + dish); `order.items[category]` is a list.

@@ -45,6 +45,13 @@ function setAvailable(dbPath, itemId, isAvailable) {
   db.close();
 }
 
+// The flight's length decides which menu passengers can order from.
+function setFlightHaul(dbPath, haulLength) {
+  const db = open(dbPath);
+  db.prepare('UPDATE flight_settings SET haul_length = ? WHERE id = 1').run(haulLength);
+  db.close();
+}
+
 function countOrders(dbPath) {
   const db = open(dbPath);
   const { c } = db.prepare('SELECT COUNT(*) AS c FROM orders').get();
@@ -52,4 +59,4 @@ function countOrders(dbPath) {
   return c;
 }
 
-module.exports = { open, resetOrders, firstSeat, menuItem, setStock, setAvailable, countOrders };
+module.exports = { open, resetOrders, firstSeat, menuItem, setStock, setAvailable, setFlightHaul, countOrders };

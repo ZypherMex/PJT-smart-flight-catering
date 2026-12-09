@@ -1,6 +1,6 @@
-// Which dishes a cabin can order. First and Business sit together and share one
-// menu; Economy has its own. Flight length no longer limits dishes: the admin
-// decides which meals are served, and snacks and drinks are always offered.
+// Which dishes a cabin can order on this flight. First and Business sit together
+// and share one menu; Economy has its own. The flight's length picks the menu;
+// the admin decides which meals are served, and snacks and drinks are always offered.
 const db = require('../db/connection');
 
 const MENU_CLASSES = {
@@ -12,18 +12,18 @@ const MENU_CLASSES = {
 // The same dish is stored once per cabin and flight length it came from, so the
 // copies are folded into one. The copy shown is the most restrictive one (switched
 // off, then stock-limited), so a change staff make to any copy takes effect.
-function listDishes(classType) {
+function listDishes(classType, haulLength) {
   const classes = MENU_CLASSES[classType];
   const rows = db
     .prepare(
       `SELECT mi.id, mi.name, mi.description, mi.dietary_tag AS dietaryTag, mi.image_url AS imageUrl,
-              mi.category, mi.is_available AS isAvailable, mi.stock_qty AS stockQty
+              mi.category, mi.course, mi.is_available AS isAvailable, mi.stock_qty AS stockQty
        FROM menu_items mi
        JOIN menu_sections ms ON ms.id = mi.section_id
-       WHERE ms.class_type IN (${classes.map(() => '?').join(', ')}) AND mi.category IS NOT NULL
+       WHERE ms.class_type IN (${classes.map(() => '?').join(', ')}) AND ms.haul_length = ? AND mi.category IS NOT NULL
        ORDER BY ms.sort_order, mi.sort_order, mi.id`
     )
-    .all(...classes);
+    .all(...classes, haulLength);
 
   const groups = new Map();
   for (const row of rows) {

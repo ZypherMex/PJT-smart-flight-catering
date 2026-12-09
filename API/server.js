@@ -16,6 +16,9 @@ const {
   migrateMenuImagesToWebp,
   tagUnreviewedMenuItems,
   migrateFlightColumns,
+  migrateCourseColumn,
+  allowManyDishesPerCategory,
+  addEmiratesMenuOnce,
   addWineCondition,
   retagSodiumOnce,
 } = require('./db/migrate');
@@ -46,6 +49,11 @@ migrateMenuColumns();
 migrateOrderColumns();
 const categorizedCount = backfillMenuCategories();
 if (categorizedCount) console.log(`Menu categories assigned (${categorizedCount} items).`);
+
+if (allowManyDishesPerCategory()) console.log('Orders can now hold several dishes per category.');
+migrateCourseColumn();
+const emiratesMenu = addEmiratesMenuOnce();
+if (emiratesMenu.added) console.log(`Emirates menu added (${emiratesMenu.added} new dishes, ${emiratesMenu.skipped} already on the menu were skipped).`);
 
 const webpMoved = migrateMenuImagesToWebp();
 if (webpMoved) console.log(`Dish photos switched to optimised WebP (${webpMoved} dishes).`);

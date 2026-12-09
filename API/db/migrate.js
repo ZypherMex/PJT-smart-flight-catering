@@ -4,6 +4,7 @@ const db = require('./connection');
 const { WEB_DIR } = require('../utils/images');
 const { RESTRICTION_TAGS, BUILTIN_CONDITIONS, inferItemTags } = require('../data/healthConditions');
 const { MAX_CONDITIONS } = require('../config');
+const { EMIRATES_MENU } = require('../data/emiratesMenu');
 
 function columnNames(table) {
   return db.prepare(`PRAGMA table_info(${table})`).all().map((col) => col.name);
@@ -193,7 +194,135 @@ function tagUnreviewedMenuItems() {
   return tagged;
 }
 
+
+// ---------------------------------------------------------------------------
+// Courses and multi-dish orders
+// ---------------------------------------------------------------------------
+
+const APPETISER_ICONS = ['dip', 'soup', 'antipasti', 'caviar', 'salad'];
+const DESSERT_ICONS = ['dessert', 'tart', 'fruit', 'yoghurt'];
+
+// Guesses what kind of dish an older menu row is (the original menu did not say).
+function inferCourse({ icon, sectionName, category }) {
+  if (category === 'beverage') return 'drink';
+  if (category === 'snack') return 'snack';
+  if (APPETISER_ICONS.includes(icon)) return 'appetiser';
+  if (DESSERT_ICONS.includes(icon)) return 'dessert';
+  if (icon === 'cheese') return 'cheese';
+  if (icon === 'chocolate') return 'chocolate';
+  if (icon === 'bread') return 'bread';
+  if (sectionName === 'Appetisers') return 'appetiser';
+  if (sectionName === 'Dessert') return 'dessert';
+  return 'main';
+}
+
+function migrateCourseColumn() {
+  addColumnIfMissing('menu_items', 'course', 'TEXT');
+  const rows = db
+    .prepare(
+      `SELECT mi.id, mi.icon, mi.category, ms.section_name AS sectionName
+       FROM menu_items mi JOIN menu_sections ms ON ms.id = mi.section_id WHERE mi.course IS NULL`
+    )
+    .all();
+  const update = db.prepare('UPDATE menu_items SET course = ? WHERE id = ?');
+  db.transaction(() => rows.forEach((row) => update.run(inferCourse(row), row.id)))();
+  return rows.length;
+}
+
+// order_items used to allow one dish per category (PRIMARY KEY order_id, category).
+// A passenger can now order several, so the key becomes (order_id, menu_item_id).
+// SQLite cannot change a key in place, so the table is rebuilt once with its data.
+function allowManyDishesPerCategory() {
+  const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'order_items'").get();
+  if (!/PRIMARY KEY \(order_id, category\)/i.test(sql)) return false;
+  db.pragma('foreign_keys = OFF');
+  try {
+    db.transaction(() => {
+      db.exec(`CREATE TABLE order_items_new (
+        order_id     INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+        category     TEXT NOT NULL CHECK(category IN ('snack','breakfast','lunch','dinner','beverage')),
+        menu_item_id INTEGER NOT NULL REFERENCES menu_items(id),
+        PRIMARY KEY (order_id, menu_item_id)
+      );
+      INSERT INTO order_items_new SELECT order_id, category, menu_item_id FROM order_items;
+      DROP TABLE order_items;
+      ALTER TABLE order_items_new RENAME TO order_items;`);
+    })();
+  } finally {
+    db.pragma('foreign_keys = ON');
+  }
+  return true;
+}
+
+const SECTION_CATEGORY = {
+  Breakfast: 'breakfast',
+  Lunch: 'lunch',
+  Dinner: 'dinner',
+  Appetisers: 'snack',
+  'Gourmet Cinema Snacks': 'snack',
+  'Afternoon Tea': 'snack',
+  'Juices & Drinks': 'beverage',
+};
+
+// Adds the Emirates menu (data/emiratesMenu.js) on top of the existing menu,
+// once. Nothing existing is changed or removed, and a dish already on the menu
+// for the same cabin, flight length and meal is skipped, never added twice.
+// Flagged in meta so a dish an admin later deletes does not come back.
+function addEmiratesMenuOnce() {
+  if (db.prepare("SELECT 1 FROM meta WHERE name = 'emirates_menu_added'").get()) return { added: 0, skipped: 0 };
+
+  const findSection = db.prepare('SELECT id FROM menu_sections WHERE class_type = ? AND haul_length = ? AND section_name = ?');
+  const nextSection = db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM menu_sections WHERE class_type = ? AND haul_length = ?');
+  const insertSection = db.prepare('INSERT INTO menu_sections (class_type, haul_length, section_name, sort_order) VALUES (?, ?, ?, ?)');
+  const exists = db.prepare(
+    `SELECT 1 FROM menu_items mi JOIN menu_sections ms ON ms.id = mi.section_id
+     WHERE ms.class_type = ? AND ms.haul_length = ? AND mi.category = ? AND LOWER(mi.name) = LOWER(?)`
+  );
+  const nextItem = db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM menu_items WHERE section_id = ?');
+  const insertItem = db.prepare(
+    `INSERT INTO menu_items (section_id, name, description, dietary_tag, icon, image_url, sort_order, category, course)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  const photo = db.prepare("SELECT image_url FROM menu_items WHERE LOWER(name) = LOWER(?) AND image_url IS NOT NULL LIMIT 1");
+
+  let added = 0;
+  let skipped = 0;
+  db.transaction(() => {
+    for (const [classType, hauls] of Object.entries(EMIRATES_MENU)) {
+      for (const [haul, sections] of Object.entries(hauls)) {
+        for (const section of sections) {
+          let sectionRow = findSection.get(classType, haul, section.section);
+          if (!sectionRow) {
+            const { next } = nextSection.get(classType, haul);
+            sectionRow = { id: insertSection.run(classType, haul, section.section, next).lastInsertRowid };
+          }
+          for (const dish of section.items) {
+            const category = dish.course === 'drink' ? 'beverage' : SECTION_CATEGORY[section.section];
+            if (exists.get(classType, haul, category, dish.name)) {
+              skipped += 1;
+              continue;
+            }
+            const { next } = nextItem.get(sectionRow.id);
+            const image = photo.get(dish.name);
+            insertItem.run(
+              sectionRow.id, dish.name, dish.description || null, dish.dietaryTag || null, dish.icon,
+              image ? image.image_url : null, next, category, dish.course
+            );
+            added += 1;
+          }
+        }
+      }
+    }
+    db.prepare("INSERT INTO meta (name, value) VALUES ('emirates_menu_added', '1')").run();
+  })();
+  return { added, skipped };
+}
+
 module.exports = {
+  migrateCourseColumn,
+  allowManyDishesPerCategory,
+  addEmiratesMenuOnce,
+  inferCourse,
   migrateMenuColumns,
   migrateOrderColumns,
   backfillMenuCategories,

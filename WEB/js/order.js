@@ -51,7 +51,7 @@ const store = {
   },
 };
 
-const emptySelections = () => Object.fromEntries(CATEGORIES.map((category) => [category, null]));
+const emptySelections = () => Object.fromEntries(CATEGORIES.map((category) => [category, []]));
 
 const state = {
   seatId: null,
@@ -78,7 +78,73 @@ const state = {
 const ACTIVE_LOCKED_STATUSES = ['preparing', 'prepared', 'delivered'];
 const isLocked = () => !!state.order && ACTIVE_LOCKED_STATUSES.includes(state.order.status);
 const isCompleted = () => !!state.order && state.order.status === 'completed';
-const pickCount = () => Object.values(state.selections).filter(Boolean).length;
+const selectedIds = () => Object.values(state.selections).flat();
+const pickCount = () => selectedIds().length;
+const isSelected = (item) => state.selections[item.category].includes(item.id);
+
+const COURSE_LABELS = {
+  main: 'Main course',
+  appetiser: 'Appetisers',
+  side: 'Sides',
+  bread: 'Bread',
+  dessert: 'Desserts',
+  cheese: 'Cheese',
+  chocolate: 'Chocolates',
+  snack: 'Snacks',
+  drink: 'Drinks',
+};
+const COURSE_ORDER = Object.keys(COURSE_LABELS);
+const SWEETS = ['dessert', 'cheese', 'chocolate'];
+
+function selectedItems() {
+  return selectedIds().map(findMenuItem).filter(Boolean);
+}
+
+// The same cabin limits the server enforces (API/models/orderRules.js), so the
+// page can say no straight away instead of after the order is sent.
+function mealUsage(items) {
+  const count = (courses) => items.filter((item) => courses.includes(item.course || 'main')).length;
+  const rules = state.menu && state.menu.rules;
+  const mains = count(['main']);
+  const appetisers = count(['appetiser']);
+  const meals = rules && rules.lightMeals ? mains + Math.floor(appetisers / 2) : mains;
+  return { mains, appetisers, sweets: count(SWEETS), meals };
+}
+
+function rulesProblem(items) {
+  const rules = state.menu && state.menu.rules;
+  if (!rules) return null;
+  const usage = mealUsage(items);
+  if (usage.meals > rules.maxMeals) {
+    return rules.lightMeals
+      ? `${state.seat.classType} Class can order up to ${rules.maxMeals} meal${rules.maxMeals === 1 ? '' : 's'} on this flight. Two appetisers count as one meal. Remove a dish first.`
+      : 'Economy Class can order 1 meal at a time. Remove your main course first to change it.';
+  }
+  if (!rules.lightMeals && usage.appetisers > rules.appetiserLimit) {
+    return `Economy Class can add up to ${rules.appetiserLimit} appetisers. Remove one first.`;
+  }
+  if (usage.sweets > Math.max(1, usage.meals)) {
+    return 'Each meal comes with one dessert, cheese board or chocolates. Remove one first.';
+  }
+  return null;
+}
+
+function addItem(item) {
+  const next = [...selectedItems(), item];
+  const problem = rulesProblem(next);
+  if (problem) {
+    setNotices([{ type: 'warn', text: problem }]);
+    return false;
+  }
+  state.selections[item.category].push(item.id);
+  setNotices([]);
+  return true;
+}
+
+function removeItem(item) {
+  state.selections[item.category] = state.selections[item.category].filter((id) => id !== item.id);
+  setNotices([]);
+}
 
 function findMenuItem(itemId) {
   if (!state.menu) return null;
@@ -262,7 +328,7 @@ function renderAi() {
   const picks = result.recommendedMeals
     .map((meal) => ({ meal, item: findMenuItem(meal.mealId) }))
     .filter(({ item }) => item);
-  const chosen = (item) => state.selections[item.category] === item.id;
+  const chosen = (item) => isSelected(item);
 
   out.innerHTML = `
     ${result.summary ? `<p class="op-ai-summary">${escapeHtml(result.summary)}</p>` : ''}
@@ -287,7 +353,7 @@ async function onAiClick() {
       seatNumber: state.seatId,
       haulType: state.haul,
       conditions: [...state.conditions],
-      selectedMeals: Object.values(state.selections).filter(Boolean),
+      selectedMeals: selectedIds(),
     });
     state.ai = { loading: false, result, error: null };
   } catch (err) {
@@ -301,20 +367,20 @@ function onAiChoose(event) {
   const button = event.target.closest('[data-ai-choose]');
   if (!button || isLocked()) return;
   const item = findMenuItem(Number(button.getAttribute('data-ai-choose')));
-  if (!item || item.conflicts.length || item.soldOut) return;
-  state.selections[item.category] = item.id;
-  setNotices([]);
+  if (!item || item.conflicts.length || item.soldOut || item.premiumOnly) return;
+  if (!isSelected(item) && !addItem(item)) return;
   syncSelectionUI();
   renderAi();
 }
 
 function mealCard(item) {
-  const selected = state.selections[item.category] === item.id;
+  const selected = isSelected(item);
   const conflict = item.conflicts.length ? item.conflicts[0].message : null;
-  const blocked = !!conflict || item.soldOut;
+  const blocked = !!conflict || item.soldOut || !!item.premiumOnly;
 
   let note = '';
-  if (conflict) note = `<span class="op-meal-note op-note-conflict">${escapeHtml(conflict)}</span>`;
+  if (item.premiumOnly) note = '<span class="op-meal-note op-note-premium">First &amp; Business Class only</span>';
+  else if (conflict) note = `<span class="op-meal-note op-note-conflict">${escapeHtml(conflict)}</span>`;
   else if (item.soldOut) note = '<span class="op-meal-note op-note-soldout">Sold out</span>';
   else if (item.remaining !== null && item.remaining <= LOW_STOCK_THRESHOLD) {
     note = `<span class="op-meal-note op-note-low">Only ${item.remaining} left</span>`;
@@ -335,8 +401,58 @@ function mealCard(item) {
       ${tag}
       ${item.description ? `<span class="op-meal-desc">${escapeHtml(item.description)}</span>` : ''}
       ${note}
+      ${blocked ? '' : `<span class="op-meal-action">${selected ? 'Remove' : 'Add'}</span>`}
     </span>
   </button>`;
+}
+
+// A category's dishes in menu order: main courses first, then appetisers, sides and so on.
+function courseGroups(items) {
+  const courses = [...new Set(items.map((item) => item.course || 'main'))].sort(
+    (a, b) => COURSE_ORDER.indexOf(a) - COURSE_ORDER.indexOf(b)
+  );
+  const available = items.filter((item) => !item.premiumOnly);
+  const premium = items.filter((item) => item.premiumOnly);
+  const block = (list) =>
+    courses
+      .filter((course) => list.some((item) => (item.course || 'main') === course))
+      .map(
+        (course) => `<h4 class="op-course">${COURSE_LABELS[course] || course}</h4>
+        <div class="op-meal-grid">${list.filter((item) => (item.course || 'main') === course).map(mealCard).join('')}</div>`
+      )
+      .join('');
+  return (
+    block(available) +
+    (premium.length
+      ? `<div class="op-premium-head">First &amp; Business Class menu <span>These dishes are only served in First and Business Class.</span></div>${block(premium)}`
+      : '')
+  );
+}
+
+function renderTray() {
+  const tray = $('orderTray');
+  const rules = state.menu && state.menu.rules;
+  if (!rules || !state.seat) {
+    tray.innerHTML = '';
+    return;
+  }
+  const items = selectedItems();
+  const usage = mealUsage(items);
+  const chosen = items.length
+    ? `<ul class="op-tray-list">${items
+        .map(
+          (item) => `<li><span>${escapeHtml(item.name)}<small>${escapeHtml(CATEGORY_LABELS[item.category])}</small></span>
+            <button type="button" class="op-tray-remove" data-remove-id="${item.id}" ${isLocked() ? 'disabled' : ''} aria-label="Remove ${escapeHtml(item.name)}">Remove</button></li>`
+        )
+        .join('')}</ul>`
+    : '<p class="op-empty">Nothing added yet. Tap a dish to add it.</p>';
+
+  tray.innerHTML = `<div class="op-tray-head">
+      <strong>${escapeHtml(state.seat.classType)} Class order</strong>
+      <span class="op-tray-meals">Meals ${usage.meals} of ${rules.maxMeals}</span>
+    </div>
+    <ul class="op-tray-rules">${rules.lines.map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
+    ${chosen}`;
 }
 
 function renderMenu() {
@@ -344,25 +460,29 @@ function renderMenu() {
   $('menuCategories').innerHTML = state.menu.categories
     .map(
       (group) => `<section class="op-category" data-category-section="${group.category}">
-        <h3>${CATEGORY_LABELS[group.category]} <span class="op-optional">(choose one, optional)</span></h3>
+        <h3>${CATEGORY_LABELS[group.category]} <span class="op-optional">(add as many as your cabin allows, optional)</span></h3>
         ${
           group.items.length
-            ? `<div class="op-meal-grid">${group.items.map(mealCard).join('')}</div>`
+            ? courseGroups(group.items)
             : '<p class="op-empty">Not offered on this flight or in your cabin.</p>'
         }
       </section>`
     )
     .join('');
   applyLockState();
+  renderTray();
 }
 
 // Cheap in-place update after a tap — avoids rebuilding the cards (and reloading their images).
 function syncSelectionUI() {
   document.querySelectorAll('#menuCategories .op-meal').forEach((card) => {
-    const selected = state.selections[card.getAttribute('data-category')] === Number(card.getAttribute('data-item-id'));
+    const selected = state.selections[card.getAttribute('data-category')].includes(Number(card.getAttribute('data-item-id')));
     card.classList.toggle('is-selected', selected);
     card.setAttribute('aria-pressed', String(selected));
+    const action = card.querySelector('.op-meal-action');
+    if (action) action.textContent = selected ? 'Remove' : 'Add';
   });
+  renderTray();
   renderActionBar();
 }
 
@@ -381,9 +501,8 @@ function renderStatus() {
   const order = state.order;
   const currentIndex = STATUS_STEPS.findIndex(([status]) => status === order.status);
 
-  const meals = CATEGORIES.filter((category) => order.items[category])
-    .map((category) => {
-      const item = order.items[category];
+  const meals = CATEGORIES.flatMap((category) => order.items[category].map((item) => ({ category, item })))
+    .map(({ category, item }) => {
       const photo = item.thumbUrl ? `<img src="${escapeHtml(item.thumbUrl)}" alt="" loading="lazy" decoding="async">` : '<span>&#127860;</span>';
       return `<li><span class="op-order-photo">${photo}</span>
         <span><span class="op-order-cat">${CATEGORY_LABELS[category]}</span><span class="op-order-name">${escapeHtml(item.name)}</span></span></li>`;
@@ -448,18 +567,19 @@ let menuRequestId = 0;
 function reconcileSelections() {
   const notices = [];
   for (const category of CATEGORIES) {
-    const itemId = state.selections[category];
-    if (!itemId) continue;
-    const item = findMenuItem(itemId);
-    if (!item) {
-      state.selections[category] = null;
-    } else if (item.conflicts.length) {
-      state.selections[category] = null;
-      notices.push({ type: 'warn', text: `Removed ${item.name}: ${item.conflicts[0].message}` });
-    } else if (item.soldOut) {
-      state.selections[category] = null;
-      notices.push({ type: 'warn', text: `Removed ${item.name}: it just sold out.` });
-    }
+    state.selections[category] = state.selections[category].filter((itemId) => {
+      const item = findMenuItem(itemId);
+      if (!item || item.premiumOnly) return false;
+      if (item.conflicts.length) {
+        notices.push({ type: 'warn', text: `Removed ${item.name}: ${item.conflicts[0].message}` });
+        return false;
+      }
+      if (item.soldOut) {
+        notices.push({ type: 'warn', text: `Removed ${item.name}: it just sold out.` });
+        return false;
+      }
+      return true;
+    });
   }
   if (notices.length) setNotices(notices);
 }
@@ -499,7 +619,7 @@ function hydrateFromOrder(order) {
   state.conditions = new Set(order.conditions.map((condition) => condition.id));
   state.selections = emptySelections();
   for (const category of CATEGORIES) {
-    if (order.items[category]) state.selections[category] = order.items[category].id;
+    state.selections[category] = order.items[category].map((item) => item.id);
   }
 }
 
@@ -613,9 +733,9 @@ function onMealClick(event) {
   const item = findMenuItem(Number(card.getAttribute('data-item-id')));
   if (!item || item.conflicts.length || item.soldOut) return; // the reason is already shown on the card
 
-  const category = item.category;
-  state.selections[category] = state.selections[category] === item.id ? null : item.id;
-  setNotices([]);
+  if (item.premiumOnly) return;
+  if (isSelected(item)) removeItem(item);
+  else if (!addItem(item)) return;
   syncSelectionUI();
 }
 
@@ -625,7 +745,7 @@ function buildOrderBody() {
     passengerName: state.name || undefined,
     // No haulLength here — the server derives it from the flight settings itself.
     conditions: [...state.conditions],
-    selections: { ...state.selections },
+    selections: Object.fromEntries(CATEGORIES.map((category) => [category, [...state.selections[category]]])),
   };
 }
 
@@ -658,7 +778,7 @@ async function handleOrderError(err) {
   if (err instanceof ApiError && err.status === 422 && Array.isArray(err.body.problems)) {
     // A meal stopped being orderable between choosing and sending (e.g. someone took the last one).
     const notices = err.body.problems.map((problem) => {
-      state.selections[problem.category] = null;
+      state.selections[problem.category] = state.selections[problem.category].filter((id) => id !== problem.itemId);
       return { type: 'warn', text: `${problem.itemName}: ${problem.message}` };
     });
     await loadMenu();
@@ -797,6 +917,14 @@ function bindEvents() {
   });
   $('conditionChips').addEventListener('click', onConditionClick);
   $('menuCategories').addEventListener('click', onMealClick);
+  $('orderTray').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-remove-id]');
+    const item = button && findMenuItem(Number(button.getAttribute('data-remove-id')));
+    if (!item || isLocked()) return;
+    removeItem(item);
+    syncSelectionUI();
+    renderAi();
+  });
   $('placeOrderBtn').addEventListener('click', onPlaceOrder);
   $('aiBtn').addEventListener('click', onAiClick);
   $('aiResult').addEventListener('click', onAiChoose);

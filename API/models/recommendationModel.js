@@ -11,7 +11,7 @@ function buildRecommendationContext(seatId, haulLength, conditions) {
 
   const availableMenu = menu.categories
     .flatMap((group) => group.items)
-    .filter((item) => !item.soldOut && item.conflicts.length === 0)
+    .filter((item) => !item.soldOut && !item.premiumOnly && item.conflicts.length === 0)
     .map(({ id, name, description, category }) => ({ id, name, description, category }));
 
   return {

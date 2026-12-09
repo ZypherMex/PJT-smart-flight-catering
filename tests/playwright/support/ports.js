@@ -11,4 +11,5 @@ module.exports = {
   aiSuggestionsOff: 4217,
   qrNetwork: 4208,
   platform: 4209,
+  orderRules: 4210,
 };

@@ -90,6 +90,7 @@ test('row 27: a meal can be marked unavailable and given a stock limit', async (
 });
 
 test('row 28: deleting a meal that is on an active order is blocked', async () => {
+  db.setFlightHaul(server.dbPath, 'longHaul'); // the test meal was added to the long-haul menu
   const seat = db.firstSeat(server.dbPath, 'Economy');
   await page.fill('#mealSearch', 'Automated Test Pie');
   await expect(page.locator('.ad-meal')).toHaveCount(1);

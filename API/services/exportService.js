@@ -30,7 +30,7 @@ function fileStamp() {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-const mealName = (order, category) => (order.items[category] ? order.items[category].name : '-');
+const mealName = (order, category) => order.items[category].map((item) => item.name).join(', ') || '-';
 const conditionText = (order) => (order.conditions.length ? order.conditions.map((c) => c.label).join(', ') : '-');
 const scopeText = (classType) => (classType ? `${classType} class only` : 'All cabin classes');
 
@@ -215,7 +215,7 @@ function writePdf(res, { orders, summary, classType }) {
         status: STATUS_LABEL[order.status],
         conditions: pdfText(conditionText(order)),
         meals: pdfText(
-          CATEGORIES.filter(([key]) => order.items[key]).map(([key, label]) => `${label}: ${order.items[key].name}`).join('\n') || '-'
+          CATEGORIES.filter(([key]) => order.items[key].length).map(([key, label]) => `${label}: ${order.items[key].map((item) => item.name).join(', ')}`).join('\n') || '-'
         ),
       };
 
