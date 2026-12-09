@@ -171,6 +171,27 @@ function migrateMenuImagesToWebp() {
   return moved;
 }
 
+// Dish photos are saved as WEB/images/menu/<dish-name-as-slug>.webp (see
+// npm run optimize-images). Any dish without a photo whose slug file exists
+// gets it. Photos already set (e.g. uploaded in Admin) are never replaced.
+function dishSlug(name) {
+  return name.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+function syncPhotosByDishName() {
+  const rows = db.prepare('SELECT id, name FROM menu_items WHERE image_url IS NULL').all();
+  const update = db.prepare('UPDATE menu_items SET image_url = ? WHERE id = ?');
+  let linked = 0;
+  for (const row of rows) {
+    const url = `/images/menu/${dishSlug(row.name)}.webp`;
+    if (fs.existsSync(path.join(WEB_DIR, url))) {
+      update.run(url, row.id);
+      linked += 1;
+    }
+  }
+  return linked;
+}
+
 // Gives every not-yet-reviewed, not-yet-tagged dish its inferred tags. Dishes
 // staff have reviewed (tags_reviewed = 1) or already tagged are left alone.
 function tagUnreviewedMenuItems() {
@@ -330,6 +351,8 @@ module.exports = {
   migrateSeatConditionsFromColumns,
   capSeatConditionsOnce,
   migrateMenuImagesToWebp,
+  syncPhotosByDishName,
+  dishSlug,
   tagUnreviewedMenuItems,
   migrateFlightColumns,
   addWineCondition,

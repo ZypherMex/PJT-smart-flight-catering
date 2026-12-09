@@ -6,6 +6,10 @@ import { mountCrewNav } from './crewNav.js';
 
 const mode = new URLSearchParams(window.location.search).get('mode') === 'crew' ? 'crew' : 'customer';
 
+// This page is the crew seat map only. Customers pick their seat on the
+// ordering page, so anyone arriving without ?mode=crew is sent there.
+if (mode === 'customer') window.location.replace('order.html');
+
 // Crew mode needs a valid crew session (checked with the server). A customer
 // link never carries ?mode=crew, so this only blocks someone who typed it by
 // hand without signing in on the role-selector page.

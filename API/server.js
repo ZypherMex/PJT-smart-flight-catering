@@ -14,6 +14,7 @@ const {
   migrateSeatConditionsFromColumns,
   capSeatConditionsOnce,
   migrateMenuImagesToWebp,
+  syncPhotosByDishName,
   tagUnreviewedMenuItems,
   migrateFlightColumns,
   migrateCourseColumn,
@@ -59,6 +60,8 @@ const webpMoved = migrateMenuImagesToWebp();
 if (webpMoved) console.log(`Dish photos switched to optimised WebP (${webpMoved} dishes).`);
 const syncedImageCount = syncMenuImages();
 console.log(`Menu photos synced (${syncedImageCount} items updated).`);
+const namedPhotos = syncPhotosByDishName();
+if (namedPhotos) console.log(`Dish photos matched by name (${namedPhotos} dishes).`);
 
 const conditionCount = seedHealthConditionsIfEmpty();
 if (conditionCount) console.log(`Health conditions seeded (${conditionCount}).`);
