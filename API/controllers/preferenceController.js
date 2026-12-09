@@ -5,6 +5,7 @@ const { MAX_CONDITIONS } = require('../config');
 const { resetAllSeats, getOrderBySeat } = require('../models/orderModel');
 const { emitOrderDeleted, emitSessionReset } = require('../realtime/socket');
 const { getMealServices } = require('../models/servedMeals');
+const { getFlightSettings } = require('../models/flightSettingsModel');
 
 const VALID_HAULS = ['shortHaul', 'mediumHaul', 'longHaul'];
 const VALID_TIMES = ['breakfast', 'lunchDinner', 'eveningSnack'];
@@ -78,6 +79,7 @@ function getPreferencesHandler(req, res) {
       ? { status: order.status, passengerName: order.passengerName, placedAt: order.placedAt, items: order.items }
       : null,
     servedMeals: getMealServices(),
+    flightHaulLength: getFlightSettings().haulLength,
   });
 }
 

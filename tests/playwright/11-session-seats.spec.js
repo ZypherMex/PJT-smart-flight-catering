@@ -110,6 +110,7 @@ test('crew seat details list what the seat ordered and the meal times', async ()
   expect(prefs.body.order.status).toBe('pending');
   expect(prefs.body.order.items[dish.category].map((i) => i.name)).toContain(dish.name);
   expect(prefs.body.servedMeals.length).toBeGreaterThan(0);
+  expect(prefs.body.flightHaulLength).toBe('longHaul'); // the flight's haul, shown even for a seat with no order
 });
 
 test('dishes list their allergens', async () => {

@@ -61,7 +61,7 @@ function render(seatId, cabin, prefs) {
     </div>
     <div class="crew-summary">
       <div class="crew-row"><strong>Ordered meals</strong><span>${orderedHtml(prefs.order)}</span></div>
-      <div class="crew-row"><strong>Haul length</strong><span>${prefs.haulLength ? HAUL_LABELS[prefs.haulLength] : '<span class="crew-none">Not set</span>'}</span></div>
+      <div class="crew-row"><strong>Haul length</strong><span>${HAUL_LABELS[prefs.haulLength || prefs.flightHaulLength] || '<span class="crew-none">Not set</span>'}</span></div>
       <div class="crew-row"><strong>Time of day</strong><span>${timeOfDayHtml(prefs)}</span></div>
       <div class="crew-row"><strong>Last updated</strong><span>${prefs.updatedAt || '<span class="crew-none">Never</span>'}</span></div>
     </div>
