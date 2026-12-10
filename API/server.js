@@ -21,6 +21,9 @@ const {
   allowManyDishesPerCategory,
   addEmiratesMenuOnce,
   moveDishesOnce,
+  splitSoftDrinksOnce,
+  addEggToVegetarianOnce,
+  splitEconomyJuicesOnce,
   addWineCondition,
   retagSodiumOnce,
   retagAllergensOnce,
@@ -59,6 +62,8 @@ const emiratesMenu = addEmiratesMenuOnce();
 if (emiratesMenu.added) console.log(`Emirates menu added (${emiratesMenu.added} new dishes, ${emiratesMenu.skipped} already on the menu were skipped).`);
 const movedDishes = moveDishesOnce();
 if (movedDishes) console.log(`Menu updated: ${movedDishes} dishes moved to their new section.`);
+if (splitSoftDrinksOnce()) console.log('Menu updated: soft drinks and water are now separate.');
+if (splitEconomyJuicesOnce()) console.log('Menu updated: Economy now lists water and juices separately.');
 
 const webpMoved = migrateMenuImagesToWebp();
 if (webpMoved) console.log(`Dish photos switched to optimised WebP (${webpMoved} dishes).`);
@@ -70,6 +75,7 @@ if (namedPhotos) console.log(`Dish photos matched by name (${namedPhotos} dishes
 const conditionCount = seedHealthConditionsIfEmpty();
 if (conditionCount) console.log(`Health conditions seeded (${conditionCount}).`);
 addWineCondition();
+if (addEggToVegetarianOnce()) console.log('Vegetarian / vegan now flags dishes with eggs.');
 const copiedConditions = migrateSeatConditionsFromColumns();
 if (copiedConditions) console.log(`Migrated ${copiedConditions} existing seat condition selections.`);
 const trimmedConditions = capSeatConditionsOnce();

@@ -35,7 +35,7 @@ const BUILTIN_CONDITIONS = [
   { id: 'high_cholesterol', label: 'High cholesterol', group: 'medicalConditions', forbids: ['high_fat'] },
   { id: 'heart_disease', label: 'Heart disease', group: 'medicalConditions', forbids: ['high_fat', 'high_sodium'] },
   { id: 'kidney_disease', label: 'Kidney disease', group: 'medicalConditions', forbids: ['high_sodium'] },
-  { id: 'vegetarian_vegan', label: 'Vegetarian / vegan', group: 'other', forbids: ['meat', 'fish'] },
+  { id: 'vegetarian_vegan', label: 'Vegetarian / vegan', group: 'other', forbids: ['meat', 'fish', 'egg'] },
   { id: 'halal', label: 'Halal', group: 'other', forbids: ['pork', 'alcohol'] },
   // An opt-in, not a restriction: alcohol stays blocked until this is chosen.
   { id: 'wine', label: 'Wine', group: 'other', forbids: [] },

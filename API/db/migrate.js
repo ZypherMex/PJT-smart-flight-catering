@@ -410,8 +410,70 @@ function moveDishesOnce() {
   return moved;
 }
 
+// "Soft Drinks and Water" becomes two dishes. The old row is renamed, so orders
+// that already hold it stay valid, and Water is added next to it.
+function splitSoftDrinksOnce() {
+  if (db.prepare("SELECT 1 FROM meta WHERE name = 'soft_drinks_split'").get()) return 0;
+  const rows = db.prepare("SELECT id FROM menu_items WHERE name = 'Soft Drinks and Water'").all();
+  const addWater = db.prepare(
+    `INSERT INTO menu_items (section_id, name, description, dietary_tag, icon, sort_order, category, course, is_available)
+     SELECT section_id, 'Water', 'Still or sparkling water', dietary_tag, icon, sort_order, category, course, is_available
+     FROM menu_items WHERE id = ?`
+  );
+  const rename = db.prepare("UPDATE menu_items SET name = 'Soft Drinks', description = 'Cola, diet cola or lemonade' WHERE id = ?");
+  db.transaction(() => {
+    for (const { id } of rows) {
+      addWater.run(id);
+      rename.run(id);
+    }
+    db.prepare("INSERT INTO meta (name, value) VALUES ('soft_drinks_split', '1')").run();
+  })();
+  return rows.length;
+}
+
+// Vegans do not eat eggs. Added once to databases seeded before that rule, so
+// an admin can still change it afterwards.
+function addEggToVegetarianOnce() {
+  if (db.prepare("SELECT 1 FROM meta WHERE name = 'vegetarian_forbids_egg'").get()) return 0;
+  let changes = 0;
+  db.transaction(() => {
+    changes = db
+      .prepare("INSERT OR IGNORE INTO condition_restrictions (condition_id, tag) SELECT id, 'egg' FROM health_conditions WHERE id = 'vegetarian_vegan'")
+      .run().changes;
+    db.prepare("INSERT INTO meta (name, value) VALUES ('vegetarian_forbids_egg', '1')").run();
+  })();
+  return changes;
+}
+
+// Economy's single "Fruit Juices and Soft Drinks" entry becomes four drinks.
+// The old row turns into Water, so orders that already hold it stay valid.
+function splitEconomyJuicesOnce() {
+  if (db.prepare("SELECT 1 FROM meta WHERE name = 'economy_juices_split'").get()) return 0;
+  const rows = db.prepare("SELECT id FROM menu_items WHERE name = 'Fruit Juices and Soft Drinks'").all();
+  const addDrink = db.prepare(
+    `INSERT INTO menu_items (section_id, name, description, icon, sort_order, category, course, is_available)
+     SELECT section_id, ?, ?, ?, sort_order, category, course, is_available FROM menu_items WHERE id = ?`
+  );
+  const toWater = db.prepare("UPDATE menu_items SET name = 'Water', description = 'Still or sparkling water', image_url = NULL WHERE id = ?");
+  const clearTags = db.prepare('DELETE FROM menu_item_tags WHERE item_id = ?');
+  db.transaction(() => {
+    for (const { id } of rows) {
+      toWater.run(id);
+      clearTags.run(id);
+      addDrink.run('Mango Juice', 'Mango juice', 'juice', id);
+      addDrink.run('Tomato Juice', 'Tomato juice', 'juice', id);
+      addDrink.run('Mint Lemonade', 'Freshly squeezed lemon juice, garnished with mint leaves', 'cocktail', id);
+    }
+    db.prepare("INSERT INTO meta (name, value) VALUES ('economy_juices_split', '1')").run();
+  })();
+  return rows.length;
+}
+
 module.exports = {
+  splitEconomyJuicesOnce,
+  addEggToVegetarianOnce,
   moveDishesOnce,
+  splitSoftDrinksOnce,
   migrateCourseColumn,
   allowManyDishesPerCategory,
   addEmiratesMenuOnce,

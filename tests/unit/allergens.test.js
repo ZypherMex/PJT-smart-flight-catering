@@ -56,7 +56,7 @@ test('every food and soft-drink dish on the Emirates menu has a hand-checked all
 
 test('vegetarian and halal conditions forbid the right tags', () => {
   const byId = Object.fromEntries(BUILTIN_CONDITIONS.map((c) => [c.id, c]));
-  assert.deepEqual(byId.vegetarian_vegan.forbids, ['meat', 'fish']);
+  assert.deepEqual(byId.vegetarian_vegan.forbids, ['meat', 'fish', 'egg']);
   assert.deepEqual(byId.halal.forbids, ['pork', 'alcohol']);
   assert.deepEqual(byId.wine.forbids, []);
 });

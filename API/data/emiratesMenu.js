@@ -36,7 +36,8 @@ const JUICES = [
   drink('Apple Juice', 'Apple juice', 'juice'),
   drink('Mango Juice', 'Mango juice', 'juice'),
   drink('Tomato Juice', 'Tomato juice', 'juice'),
-  drink('Soft Drinks and Water', 'Cola, diet cola or lemonade; still or sparkling water', 'juice'),
+  drink('Soft Drinks', 'Cola, diet cola or lemonade', 'juice'),
+  drink('Water', 'Still or sparkling water', 'juice'),
 ];
 const MOCKTAILS = [
   drink('Virgin Mary', 'Made with spiced tomato juice, or tailored to request'),
@@ -73,7 +74,10 @@ const BUSINESS_DRINKS = [
   drink('Milk', 'Fresh full cream or non-dairy milk', 'milk'),
 ];
 const ECONOMY_DRINKS = [
-  drink('Fruit Juices and Soft Drinks', 'A selection of fruit juices and soft drinks', 'juice'),
+  drink('Water', 'Still or sparkling water', 'juice'),
+  drink('Mango Juice', 'Mango juice', 'juice'),
+  drink('Tomato Juice', 'Tomato juice', 'juice'),
+  drink('Mint Lemonade', 'Freshly squeezed lemon juice, garnished with mint leaves'),
   drink('Coffee', 'Freshly brewed coffee', 'coffee'),
   drink('Tea', 'A selection of teas', 'coffee'),
   drink('Masala Chai', 'Fine tea, milk and aromatic spices with a hint of ginger, pepper and cardamom; no added sugar', 'coffee'),
