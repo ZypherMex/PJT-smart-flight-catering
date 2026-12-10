@@ -123,5 +123,27 @@ function wireTabs() {
   });
 }
 
+// Opened from "My order": show only the passenger's own cabin, and link back.
+function applyLinkParams() {
+  const params = new URLSearchParams(window.location.search);
+  const pick = (attr, value) => {
+    const buttons = [...document.querySelectorAll(`[${attr}]`)];
+    const match = buttons.find((b) => b.getAttribute(attr) === value);
+    if (match) buttons.forEach((b) => b.classList.toggle('active', b === match));
+    return !!match;
+  };
+  if (pick('data-class-type', params.get('class'))) {
+    state.classType = params.get('class');
+    document.getElementById('classTabs').hidden = true;
+  }
+  if (pick('data-haul-length', params.get('haul'))) state.haulLength = params.get('haul');
+  if (params.get('from') === 'my') {
+    const back = document.querySelector('.topbar-nav a[href="order.html"]');
+    back.href = 'order.html?my=1';
+    back.textContent = 'My Order';
+  }
+}
+
 wireTabs();
+applyLinkParams();
 render();

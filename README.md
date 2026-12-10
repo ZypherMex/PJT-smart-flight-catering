@@ -105,3 +105,14 @@ For a demo, `npm start` in a terminal is enough. To restart automatically if it 
 - **Same network only.** The system is designed for a closed local network. It uses plain `http` (no HTTPS) and a shared crew passkey. Do not expose it to the internet.
 - **PDF reports** cannot print non-Latin scripts (for example Arabic names appear as `?`). The Excel export keeps them.
 - The crew passkey is kept on the server and checked there; crew sign-ins end when the server restarts or after 12 hours.
+
+## Using the name http://flycater.local
+
+1. Add `PORT=80` to `.env`.
+2. In PowerShell run as administrator:
+   ```powershell
+   Add-Content C:\Windows\System32\drivers\etc\hosts "`r`n127.0.0.1 flycater.local"
+   ```
+3. Run `npm start` and open http://flycater.local.
+
+The name works on this computer only. Phones use the QR code, which points at the computer's network address.

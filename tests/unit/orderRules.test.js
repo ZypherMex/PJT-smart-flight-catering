@@ -12,6 +12,13 @@ test('First Class may order 5 main meals but not 6', () => {
   refused('First', 'longHaul', dish('main', 6));
 });
 
+test('First Class: every food item counts toward the 5, drinks do not', () => {
+  ok('First', 'shortHaul', [...dish('main', 2), ...dish('appetiser', 1), ...dish('snack', 1), ...dish('bread', 1), ...dish('drink', 6)]);
+  for (const course of ['appetiser', 'snack', 'side', 'bread', 'dessert']) {
+    refused('First', 'shortHaul', [...dish('main', 5), ...dish(course, 1)]);
+  }
+});
+
 test('Business: 1 meal on short haul, 2 on medium and long haul', () => {
   ok('Business', 'shortHaul', dish('main', 1));
   refused('Business', 'shortHaul', dish('main', 2));

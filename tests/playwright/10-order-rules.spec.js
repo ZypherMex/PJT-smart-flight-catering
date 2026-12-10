@@ -121,3 +121,19 @@ test('the order page lets you add and remove dishes and shows the limit', async 
   await page.locator('.op-tray-remove').click();
   await expect(page.locator('.op-tray-list li')).toHaveCount(0);
 });
+
+test('First: tapping a 6th dish says the order is full', async () => {
+  const seat = db.firstSeat(server.dbPath, 'First');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(`${server.baseUrl}/order.html`);
+  await page.fill('#seatInput', seat);
+  await page.click('#seatContinue');
+  const cards = page.locator('.op-category:visible .op-meal:not(.is-blocked):not([data-category="beverage"])');
+  await expect(cards.first()).toBeVisible();
+  for (let i = 0; i < 5; i += 1) await cards.nth(i).click();
+  await expect(page.locator('#orderPopup')).toHaveCount(0);
+  await cards.nth(5).click();
+  await expect(page.locator('#orderPopup')).toContainText('Order is full');
+  await expect(page.locator('.op-tray-list li')).toHaveCount(5);
+  await page.screenshot({ path: process.env.SHOT || 'tests/playwright/.results/order-full.png' });
+});

@@ -60,4 +60,4 @@ function getConflictsForItems(itemIds, conditionIds) {
   return result;
 }
 
-module.exports = { checkItem, getConflicts, getConflictsForItems };
+module.exports = { checkItem, getConflicts, getConflictsForItems, hasAlcohol };

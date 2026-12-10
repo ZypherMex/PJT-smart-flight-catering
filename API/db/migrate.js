@@ -359,7 +359,59 @@ function addEmiratesMenuOnce() {
   return { added, skipped };
 }
 
+// Dishes moved to another part of the menu. Each move happens once, so an admin
+// can move a dish again later without this undoing it.
+const DISH_MOVES = [
+  {
+    flag: 'snacks_moved_to_breakfast',
+    names: ['Tofu Poke Bowl', 'Stir-fried Vegetable Noodles', 'Lamb and Rosemary Pie'],
+    from: 'snack', to: 'breakfast', course: 'main', section: 'Breakfast',
+  },
+  {
+    flag: 'chia_pudding_moved_to_snacks',
+    names: ['Coconut Oat and Chia Pudding'],
+    from: 'breakfast', to: 'snack', course: 'snack', section: 'Light Bites',
+  },
+  {
+    flag: 'cheese_board_moved_to_snacks',
+    names: ['Cheese Board'],
+    from: ['lunch', 'dinner'], to: 'snack', course: 'snack', section: 'Light Bites',
+  },
+];
+
+function moveDishesOnce() {
+  const findSection = db.prepare('SELECT id FROM menu_sections WHERE class_type = ? AND haul_length = ? AND section_name = ?');
+  const nextSection = db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM menu_sections WHERE class_type = ? AND haul_length = ?');
+  const insertSection = db.prepare('INSERT INTO menu_sections (class_type, haul_length, section_name, sort_order) VALUES (?, ?, ?, ?)');
+  const nextItem = db.prepare('SELECT COALESCE(MAX(sort_order), -1) + 1 AS next FROM menu_items WHERE section_id = ?');
+  const move = db.prepare('UPDATE menu_items SET section_id = ?, sort_order = ?, category = ?, course = ? WHERE id = ?');
+  let moved = 0;
+
+  for (const { flag, names, from, to, course, section } of DISH_MOVES) {
+    if (db.prepare('SELECT 1 FROM meta WHERE name = ?').get(flag)) continue;
+    const rows = db
+      .prepare(
+        `SELECT mi.id, ms.class_type AS classType, ms.haul_length AS haul
+         FROM menu_items mi JOIN menu_sections ms ON ms.id = mi.section_id
+         WHERE mi.category IN (${[from].flat().map(() => '?').join(', ')}) AND mi.name IN (${names.map(() => '?').join(', ')})`
+      )
+      .all(...[from].flat(), ...names);
+    db.transaction(() => {
+      for (const { id, classType, haul } of rows) {
+        const target = findSection.get(classType, haul, section) || {
+          id: insertSection.run(classType, haul, section, nextSection.get(classType, haul).next).lastInsertRowid,
+        };
+        move.run(target.id, nextItem.get(target.id).next, to, course, id);
+      }
+      db.prepare("INSERT INTO meta (name, value) VALUES (?, '1')").run(flag);
+    })();
+    moved += rows.length;
+  }
+  return moved;
+}
+
 module.exports = {
+  moveDishesOnce,
   migrateCourseColumn,
   allowManyDishesPerCategory,
   addEmiratesMenuOnce,

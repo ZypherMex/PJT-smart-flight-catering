@@ -20,6 +20,7 @@ const {
   migrateCourseColumn,
   allowManyDishesPerCategory,
   addEmiratesMenuOnce,
+  moveDishesOnce,
   addWineCondition,
   retagSodiumOnce,
   retagAllergensOnce,
@@ -56,6 +57,8 @@ if (allowManyDishesPerCategory()) console.log('Orders can now hold several dishe
 migrateCourseColumn();
 const emiratesMenu = addEmiratesMenuOnce();
 if (emiratesMenu.added) console.log(`Emirates menu added (${emiratesMenu.added} new dishes, ${emiratesMenu.skipped} already on the menu were skipped).`);
+const movedDishes = moveDishesOnce();
+if (movedDishes) console.log(`Menu updated: ${movedDishes} dishes moved to their new section.`);
 
 const webpMoved = migrateMenuImagesToWebp();
 if (webpMoved) console.log(`Dish photos switched to optimised WebP (${webpMoved} dishes).`);
@@ -84,7 +87,8 @@ const server = http.createServer(app);
 initSocket(server);
 
 server.listen(PORT, HOST, () => {
-  console.log(`Smart Flight Catering app running at http://localhost:${PORT}`);
+  // flycater.local needs a line in this computer's hosts file (see README); localhost always works.
+  console.log(`Smart Flight Catering app running at http://flycater.local${Number(PORT) === 80 ? '' : `:${PORT}`}`);
   const urls = getAccessUrls(PORT);
   if (urls.length) {
     console.log('Passengers on the same network can open:');

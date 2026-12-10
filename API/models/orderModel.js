@@ -4,7 +4,7 @@ const HttpError = require('../utils/HttpError');
 const { thumbFor } = require('../utils/images');
 const { getSeat } = require('./seatModel');
 const { listConditions } = require('./healthConditionModel');
-const { getConflicts } = require('./compatibilityModel');
+const { getConflicts, hasAlcohol } = require('./compatibilityModel');
 const { listDishes } = require('./menuDishes');
 const { checkConditionChoice } = require('./healthConditionModel');
 const { getServedCategories } = require('./servedMeals');
@@ -234,6 +234,7 @@ function getPortalMenu(seatId, haulLength, conditionIds = [], excludeOrderId = n
           course: dish.course || 'main',
           description: dish.description,
           dietaryTag: dish.dietaryTag,
+          isWine: dish.category === 'beverage' && dish.ids.some(hasAlcohol),
           imageUrl: dish.imageUrl,
           thumbUrl: thumbFor(dish.imageUrl),
           soldOut: isSoldOut(dish, used),
