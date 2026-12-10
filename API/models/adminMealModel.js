@@ -6,7 +6,7 @@ const { CATEGORIES, CLASS_TYPES, HAUL_LENGTHS } = require('./orderModel');
 const DIETARY_TAGS = ['vegetarian', 'healthier'];
 const MAX_NAME = 80;
 const MAX_DESCRIPTION = 300;
-const MAX_STOCK = 40;
+const MAX_STOCK = 175;
 
 // Dishes are grouped on the Dining page by section; the ordering portal groups
 // by category. New dishes (and dishes moved to another category) land in the

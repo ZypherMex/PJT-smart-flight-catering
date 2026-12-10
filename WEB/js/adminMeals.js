@@ -49,7 +49,7 @@ function mealRow(meal) {
     </label>
     <div class="ad-stock">
       <label for="stock-${meal.id}">Stock</label>
-      <input id="stock-${meal.id}" type="number" min="0" max="40" step="1" inputmode="numeric" placeholder="Unlimited"
+      <input id="stock-${meal.id}" type="number" min="0" max="175" step="1" inputmode="numeric" placeholder="Unlimited"
              data-action="stock" data-id="${meal.id}" value="${meal.stockQty === null ? '' : meal.stockQty}">
     </div>
     <button type="button" class="ad-btn" data-action="edit" data-id="${meal.id}">Edit</button>
@@ -121,7 +121,7 @@ function mealForm(meal) {
       <label class="ad-field"><span>Flight length</span><select name="haulLength"${editing ? ' disabled' : ''}>${Object.entries(HAUL_LABELS).map(([v, l]) => option(v, l, v === m.haulLength)).join('')}</select></label>
       <label class="ad-field"><span>Category</span><select name="category">${Object.entries(CATEGORY_LABELS).map(([v, l]) => option(v, l, v === m.category)).join('')}</select></label>
       <label class="ad-field"><span>Dietary label</span><select name="dietaryTag">${option('', 'None', !m.dietaryTag)}${option('vegetarian', 'Vegetarian', m.dietaryTag === 'vegetarian')}${option('healthier', 'Healthier choice', m.dietaryTag === 'healthier')}</select></label>
-      <label class="ad-field"><span>Stock <i>(blank = unlimited)</i></span><input name="stockQty" type="number" min="0" max="40" step="1" inputmode="numeric" value="${m.stockQty === null ? '' : m.stockQty}"></label>
+      <label class="ad-field"><span>Stock <i>(blank = unlimited)</i></span><input name="stockQty" type="number" min="0" max="175" step="1" inputmode="numeric" value="${m.stockQty === null ? '' : m.stockQty}"></label>
       <label class="ad-field ad-check"><input name="isAvailable" type="checkbox"${m.isAvailable ? ' checked' : ''}><span>Available to passengers</span></label>
     </div>
     ${editing ? '<p class="ad-note">Cabin class and flight length can\'t be changed once a meal exists. Add a new meal for another class or flight.</p>' : ''}

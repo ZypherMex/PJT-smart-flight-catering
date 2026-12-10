@@ -2389,7 +2389,7 @@
           ]
         },
         {
-          "name": "Stock of 40 (limit)",
+          "name": "Stock of 175 (limit)",
           "request": {
             "method": "PUT",
             "header": [
@@ -2405,7 +2405,7 @@
             "url": "{{baseUrl}}/api/admin/meals/{{boundaryMealId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"stockQty\": 40\n}",
+              "raw": "{\n  \"stockQty\": 175\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2426,7 +2426,7 @@
           ]
         },
         {
-          "name": "Stock of 41 (over limit)",
+          "name": "Stock of 176 (over limit)",
           "request": {
             "method": "PUT",
             "header": [
@@ -2442,7 +2442,7 @@
             "url": "{{baseUrl}}/api/admin/meals/{{boundaryMealId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"stockQty\": 41\n}",
+              "raw": "{\n  \"stockQty\": 176\n}",
               "options": {
                 "raw": {
                   "language": "json"
