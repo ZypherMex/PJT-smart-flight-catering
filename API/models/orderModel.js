@@ -32,7 +32,7 @@ function safeEqual(a, b) {
 const ORDER_SELECT = `
   SELECT o.id, o.seat_id AS seatId, s.row_number AS row, s.seat_letter AS letter,
          o.passenger_name AS passengerName, o.class_type AS classType,
-         o.haul_length AS haulLength, o.status, o.placed_at AS placedAt, o.updated_at AS updatedAt
+         o.haul_length AS haulLength, o.status, o.health_override AS healthOverride, o.placed_at AS placedAt, o.updated_at AS updatedAt
   FROM orders o
   JOIN seats s ON s.seat_id = o.seat_id`;
 
@@ -61,7 +61,7 @@ function buildOrders(rows) {
   const byOrder = new Map(
     rows.map((row) => [
       row.id,
-      { ...row, items: Object.fromEntries(CATEGORIES.map((category) => [category, []])), conditions: [] },
+      { ...row, healthOverride: !!row.healthOverride, items: Object.fromEntries(CATEGORIES.map((category) => [category, []])), conditions: [] },
     ])
   );
   for (const item of items) {
@@ -295,13 +295,15 @@ function validateInput(input, seat) {
   }
   if (!picks.length) throw new HttpError(400, 'Select at least one meal before placing your order');
 
-  return { name, haulLength, conditions: uniqueConditionIds.map((id) => activeConditions.get(id)), picks, seat };
+  const healthOverride = input.healthOverride === true;
+
+  return { name, haulLength, conditions: uniqueConditionIds.map((id) => activeConditions.get(id)), picks, seat, healthOverride };
 }
 
 const placeTransaction = db.transaction((input) => {
   const seat = getSeat(input.seatId);
   if (!seat) throw new HttpError(404, `Unknown seat: ${input.seatId}`);
-  const { name, haulLength, conditions, picks } = validateInput(input, seat);
+  const { name, haulLength, conditions, picks, healthOverride } = validateInput(input, seat);
 
   const existing = db.prepare('SELECT * FROM orders WHERE seat_id = ?').get(seat.seatId);
   // One device per seat: whoever claimed the seat (or placed its order) owns it.
@@ -342,7 +344,9 @@ const placeTransaction = db.transaction((input) => {
       continue;
     }
 
-    const conflicts = dishConflicts(dish, conditionIds);
+    // With the override on, health conflicts are only warnings. Alcohol still
+    // needs the "Wine" choice: that is an opt-in, not a health condition.
+    const conflicts = dishConflicts(dish, conditionIds).filter((conflict) => !healthOverride || conflict.conditionId === 'wine');
     if (conflicts.length) {
       problems.push({
         category,
@@ -370,8 +374,8 @@ const placeTransaction = db.transaction((input) => {
     orderId = existing.id;
     token = existing.edit_token;
     db.prepare(
-      `UPDATE orders SET passenger_name = ?, class_type = ?, haul_length = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-    ).run(name, seat.classType, haulLength, orderId);
+      `UPDATE orders SET passenger_name = ?, class_type = ?, haul_length = ?, health_override = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+    ).run(name, seat.classType, haulLength, healthOverride ? 1 : 0, orderId);
     db.prepare('DELETE FROM order_items WHERE order_id = ?').run(orderId);
     db.prepare('DELETE FROM order_conditions WHERE order_id = ?').run(orderId);
   } else {
@@ -381,8 +385,8 @@ const placeTransaction = db.transaction((input) => {
     if (reusingCompletedSeat) db.prepare('DELETE FROM orders WHERE id = ?').run(existing.id);
     token = owner || crypto.randomBytes(16).toString('hex');
     orderId = db
-      .prepare('INSERT INTO orders (seat_id, passenger_name, class_type, haul_length, edit_token) VALUES (?, ?, ?, ?, ?)')
-      .run(seat.seatId, name, seat.classType, haulLength, token).lastInsertRowid;
+      .prepare('INSERT INTO orders (seat_id, passenger_name, class_type, haul_length, edit_token, health_override) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(seat.seatId, name, seat.classType, haulLength, token, healthOverride ? 1 : 0).lastInsertRowid;
   }
 
   db.prepare('DELETE FROM seat_claims WHERE seat_id = ?').run(seat.seatId); // the order itself now holds the seat

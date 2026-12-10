@@ -31,7 +31,10 @@ function fileStamp() {
 }
 
 const mealName = (order, category) => order.items[category].map((item) => item.name).join(', ') || '-';
-const conditionText = (order) => (order.conditions.length ? order.conditions.map((c) => c.label).join(', ') : '-');
+const conditionText = (order) =>
+  order.conditions.length
+    ? order.conditions.map((c) => c.label).join(', ') + (order.healthOverride ? ' (ordered despite warnings)' : '')
+    : '-';
 const scopeText = (classType) => (classType ? `${classType} class only` : 'All cabin classes');
 
 // ---------------------------------------------------------------------------

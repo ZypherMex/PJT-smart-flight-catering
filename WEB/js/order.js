@@ -61,6 +61,7 @@ const state = {
   menuLocked: false,
   menuVisible: true, // optimistic default so there's no flash of "locked" before the first fetch resolves
   conditions: new Set(),
+  healthOverride: false, // true: health conflicts warn instead of blocking
   selections: emptySelections(),
   menu: null,
   order: null,
@@ -301,6 +302,22 @@ function applyConditionCap() {
   $('conditionCounter').textContent = `${conditionCount()} of ${state.health.maxConditions} selected.`;
 }
 
+// The conflicts that actually stop a dish being ordered. With the override on,
+// health conflicts only warn; alcohol still needs the "Wine" choice.
+function blockingConflicts(item) {
+  return state.healthOverride ? item.conflicts.filter((conflict) => conflict.conditionId === 'wine') : item.conflicts;
+}
+
+function onHealthOverrideChange(event) {
+  if (isLocked()) {
+    event.target.checked = state.healthOverride;
+    return;
+  }
+  state.healthOverride = event.target.checked;
+  setNotices([]);
+  loadMenu(); // re-renders the cards, and removes newly blocked dishes when switched off
+}
+
 function renderAi() {
   const button = $('aiBtn');
   const out = $('aiResult');
@@ -386,7 +403,7 @@ function onAiChoose(event) {
   if (isLocked()) return;
   const id = Number(button.getAttribute('data-ai-choose'));
   const item = findMenuItem(id);
-  if (!item || item.conflicts.length || item.soldOut || item.premiumOnly) return;
+  if (!item || blockingConflicts(item).length || item.soldOut || item.premiumOnly) return;
   if (!isSelected(item) && !addItem(item)) return;
   syncSelectionUI();
   renderAi();
@@ -395,7 +412,10 @@ function onAiChoose(event) {
 
 function mealCard(item) {
   const selected = isSelected(item);
-  const conflict = item.conflicts.length ? item.conflicts[0].message : null;
+  const blocking = blockingConflicts(item);
+  const conflict = blocking.length ? blocking[0].message : null;
+  // Override on: the same reasons are shown, but the dish stays orderable.
+  const warnings = blocking.length ? [] : item.conflicts.map((entry) => entry.message);
   const blocked = !!conflict || item.soldOut || !!item.premiumOnly;
 
   let note = '';
@@ -407,6 +427,10 @@ function mealCard(item) {
   }
 
   // The cards are large, so they use the full 640px photo. The 96px thumbnail is only for small lists.
+  if (warnings.length) {
+    note += `<span class="op-meal-note op-note-warning">&#9888; Warning: ${warnings.map(escapeHtml).join(' ')}</span>`;
+  }
+
   const photo = item.imageUrl
     ? `<img src="${escapeHtml(item.imageUrl)}" alt="" loading="lazy" decoding="async">`
     : '<span class="op-meal-placeholder">&#127860;</span>';
@@ -508,6 +532,7 @@ function syncSelectionUI() {
 }
 
 function applyLockState() {
+  $('healthOverride').disabled = isLocked();
   $('detailSections').classList.toggle('is-locked', isLocked());
   renderAi();
   applyConditionCap();
@@ -592,8 +617,8 @@ function reconcileSelections() {
     state.selections[category] = state.selections[category].filter((itemId) => {
       const item = findMenuItem(itemId);
       if (!item || item.premiumOnly) return false;
-      if (item.conflicts.length) {
-        notices.push({ type: 'warn', text: `Removed ${item.name}: ${item.conflicts[0].message}` });
+      if (blockingConflicts(item).length) {
+        notices.push({ type: 'warn', text: `Removed ${item.name}: ${blockingConflicts(item)[0].message}` });
         return false;
       }
       if (item.soldOut) {
@@ -639,6 +664,8 @@ function hydrateFromOrder(order) {
   state.name = order.passengerName || state.name;
   state.haul = order.haulLength;
   state.conditions = new Set(order.conditions.map((condition) => condition.id));
+  state.healthOverride = !!order.healthOverride;
+  $('healthOverride').checked = state.healthOverride;
   state.selections = emptySelections();
   for (const category of CATEGORIES) {
     state.selections[category] = order.items[category].map((item) => item.id);
@@ -650,6 +677,8 @@ function resetForSeat() {
   state.token = null;
   state.menu = null;
   state.conditions = new Set();
+  state.healthOverride = false;
+  $('healthOverride').checked = false;
   state.selections = emptySelections();
   setNotices([]);
 }
@@ -756,7 +785,7 @@ function onMealClick(event) {
   const card = event.target.closest('.op-meal');
   if (!card || isLocked()) return;
   const item = findMenuItem(Number(card.getAttribute('data-item-id')));
-  if (!item || item.conflicts.length || item.soldOut) return; // the reason is already shown on the card
+  if (!item || blockingConflicts(item).length || item.soldOut) return; // the reason is already shown on the card
 
   if (item.premiumOnly) return;
   if (isSelected(item)) removeItem(item);
@@ -770,6 +799,7 @@ function buildOrderBody() {
     passengerName: state.name || undefined,
     // No haulLength here — the server derives it from the flight settings itself.
     conditions: [...state.conditions],
+    healthOverride: state.healthOverride,
     selections: Object.fromEntries(CATEGORIES.map((category) => [category, [...state.selections[category]]])),
   };
 }
@@ -988,6 +1018,7 @@ function bindEvents() {
     if (event.target.closest('#unlockMenuBtn')) onUnlockMenuClick();
   });
   $('conditionChips').addEventListener('click', onConditionClick);
+  $('healthOverride').addEventListener('change', onHealthOverrideChange);
   $('menuCategories').addEventListener('click', onMealClick);
   $('orderTray').addEventListener('click', (event) => {
     const button = event.target.closest('[data-remove-id]');

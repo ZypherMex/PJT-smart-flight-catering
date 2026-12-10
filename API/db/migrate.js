@@ -29,6 +29,7 @@ function migrateMenuColumns() {
 // plain nullable column is enough.
 function migrateOrderColumns() {
   addColumnIfMissing('orders', 'edit_token', 'TEXT');
+  addColumnIfMissing('orders', 'health_override', 'INTEGER NOT NULL DEFAULT 0');
 }
 
 function migrateFlightColumns() {

@@ -142,3 +142,51 @@ test('Clear All Seats removes every order, claim and saved detail', async () => 
   const newcomer = await api('POST', `/api/seats/${seat}/claim`, { body: {} });
   expect(newcomer.status).toBe(200);
 });
+
+test('the health override switch warns instead of blocking, and the crew is told', async () => {
+  await page.goto(`${server.baseUrl}/index.html`);
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(`${server.baseUrl}/order.html`);
+  const seat = db.firstSeat(server.dbPath, 'First');
+  await page.fill('#seatInput', seat);
+  await page.click('#seatContinue');
+  await page.click('[data-condition="egg_allergy"]');
+  const blockedEgg = page.locator('.op-meal.is-blocked', { hasText: /contains eggs/i });
+  await expect(blockedEgg.first()).toBeVisible();
+
+  // Switch on: nothing is blocked for eggs, the same dishes carry a warning.
+  await page.click('.op-switch');
+  await expect(blockedEgg).toHaveCount(0);
+  const warned = page.locator('.op-meal:not(.is-blocked)', { has: page.locator('.op-note-warning', { hasText: /contains eggs/i }) }).first();
+  await expect(warned).toBeVisible();
+
+  // Switch off: blocked again.
+  await page.click('.op-switch');
+  await expect(blockedEgg.first()).toBeVisible();
+
+  await page.click('.op-switch');
+  await expect(blockedEgg).toHaveCount(0);
+  await warned.click();
+  await page.click('#placeOrderBtn');
+  await expect(page.locator('#statusCard')).toBeVisible();
+
+  const orders = await api('GET', '/api/orders', { crew: true });
+  expect(orders.body.orders[0].healthOverride).toBe(true);
+});
+
+test('without the override the server still refuses a conflicting dish; alcohol stays opt-in with it', async () => {
+  const seat = db.firstSeat(server.dbPath, 'First');
+  const claim = await api('POST', `/api/seats/${seat}/claim`, { body: {} });
+  const menu = (await api('GET', `/api/portal/menu?seat=${seat}&conditions=egg_allergy`, { token: claim.body.token })).body;
+  const items = menu.categories.flatMap((c) => c.items);
+  const egg = items.find((i) => i.course === 'main' && !i.soldOut && i.conflicts.length && i.conflicts.every((c) => c.conditionId === 'egg_allergy'));
+  const wine = items.find((i) => i.conflicts.some((c) => c.conditionId === 'wine'));
+  const send = (dish, healthOverride) =>
+    api('POST', '/api/orders', {
+      token: claim.body.token,
+      body: { seatId: seat, conditions: ['egg_allergy'], healthOverride, selections: { [dish.category]: [dish.id] } },
+    });
+  expect((await send(egg, false)).status).toBe(422);
+  expect((await send(wine, true)).status).toBe(422);
+  expect((await send(egg, true)).status).toBe(201);
+});

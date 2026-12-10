@@ -71,6 +71,7 @@ function placeOrderHandler(req, res) {
     haulLength,
     conditionIds: body.conditions === undefined ? [] : body.conditions,
     selections: body.selections,
+    healthOverride: body.healthOverride,
     token: req.get('x-order-token'),
   });
 

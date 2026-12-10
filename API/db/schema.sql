@@ -107,7 +107,9 @@ CREATE TABLE IF NOT EXISTS orders (
   status         TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','preparing','prepared','delivered','completed')),
   placed_at      TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  edit_token     TEXT
+  edit_token     TEXT,
+  -- 1 when the passenger chose to order despite their health warnings.
+  health_override INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS order_items (

@@ -35,7 +35,8 @@ function orderedHtml(order) {
     .map(([key, label]) => `<li><strong>${label}:</strong> ${order.items[key].map((item) => esc(item.name)).join(', ')}</li>`)
     .join('');
   return `<span class="crew-status${order.status === 'completed' ? ' is-completed' : ''}">${STATUS_LABELS[order.status] || order.status}</span>
-    <ul class="crew-ordered">${lines}</ul>`;
+    <ul class="crew-ordered">${lines}</ul>
+    ${order.healthOverride ? '<strong class="crew-override">&#9888; Ordered despite health warnings</strong>' : ''}`;
 }
 
 // Time of day = the meal services this seat ordered; before any order, the

@@ -109,6 +109,9 @@ function rowInner(order) {
   const conditions = order.conditions.length
     ? order.conditions.map((condition) => `<span class="cr-chip">${escapeHtml(condition.label)}</span>`).join('')
     : '<span class="cr-dash" aria-label="No conditions">-</span>';
+  const overrideFlag = order.healthOverride && order.conditions.length
+    ? '<span class="cr-override">&#9888; Ordered despite health warnings</span>'
+    : '';
   const who = [order.passengerName, placedTime(order)].filter(Boolean).map(escapeHtml).join(' &middot; ');
 
   return `<div class="cr-seat">
@@ -116,14 +119,14 @@ function rowInner(order) {
       <span class="panel-class ${CLASS_TAG[order.classType]}">${escapeHtml(order.classType)}</span>
       <div class="cr-pax">${who}</div>
     </div>
-    <div class="cr-cond" data-label="Health conditions">${conditions}</div>
+    <div class="cr-cond" data-label="Health conditions">${conditions}${overrideFlag}</div>
     <div class="cr-meals">${CATEGORIES.map((category) => mealCell(category, order)).join('')}</div>
     ${statusCell(order)}`;
 }
 
 // Everything that changes what a row shows; if it is unchanged the row's DOM is left alone.
 function signature(order) {
-  return JSON.stringify([order.status, order.passengerName, order.classType, order.items, order.conditions, order.updatedAt]);
+  return JSON.stringify([order.status, order.passengerName, order.classType, order.items, order.conditions, order.healthOverride, order.updatedAt]);
 }
 
 function matchesFilters(order) {

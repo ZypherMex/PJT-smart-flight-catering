@@ -76,7 +76,7 @@ function getPreferencesHandler(req, res) {
   res.json({
     ...getPreferences(seatId),
     order: order
-      ? { status: order.status, passengerName: order.passengerName, placedAt: order.placedAt, items: order.items }
+      ? { status: order.status, passengerName: order.passengerName, placedAt: order.placedAt, items: order.items, healthOverride: order.healthOverride }
       : null,
     servedMeals: getMealServices(),
     flightHaulLength: getFlightSettings().haulLength,
