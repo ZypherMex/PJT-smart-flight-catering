@@ -1,5 +1,4 @@
-// Playwright version of the end-to-end suite. Same 40 rows as docs/TEST_PLAN.md
-// (and the Selenium suite in tests/selenium), one spec file per section.
+// End-to-end tests. The 40 rows of docs/TEST_PLAN.md, one spec file per section.
 const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({

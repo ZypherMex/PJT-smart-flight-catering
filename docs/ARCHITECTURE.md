@@ -10,7 +10,6 @@ For related documents:
 | [`docs/PROJECT_SUMMARY.md`](PROJECT_SUMMARY.md) | The story of the project from first commit to now |
 | [`docs/HANDOVER.md`](HANDOVER.md) | Full engineering handover: security audit, technical debt, roadmap, assumptions |
 | [`docs/TEST_PLAN.md`](TEST_PLAN.md) | The 40 manual/automated test cases |
-| [`tests/selenium/README.md`](../tests/selenium/README.md) | How the Selenium suite works |
 | [`tests/playwright/README.md`](../tests/playwright/README.md) | How the Playwright suite works |
 | [`docs/REDUCING_STORAGE.md`](REDUCING_STORAGE.md) | What's taking up space and how to safely shrink it |
 
@@ -383,44 +382,20 @@ No CI/CD pipeline, containers, infrastructure as code, monitoring or alerting, l
 
 ## 8. Quality infrastructure
 
-### 8.1 Two end-to-end suites, same 40 cases
+### 8.1 Tests
 
-`docs/TEST_PLAN.md` has 40 test cases in 9 sections. Both suites automate the same cases, with the same row numbers and the same file-per-section layout, and both share one `tests/shared/` (server + database helpers) and one `tests/fixtures/` (upload files):
+`docs/TEST_PLAN.md` has 40 test cases in 9 sections. The Playwright suite automates them, one file per section with the same row numbers, plus extra files for the ordering rules and seat sessions. Unit tests in `tests/unit/` cover the order rules, allergens and database.
 
 ```
- npm run test:selenium                         npm run test:playwright
-        |                                              |
-        v                                              v
- node:test runner  (3 files at a time)          @playwright/test (3 files at a time)
-        |                                              |
-        +-- tests/selenium/0N-*.test.js                +-- tests/playwright/0N-*.spec.js
-                |                                              |
-                +--> tests/selenium/support/driver.js          Playwright's own browser control
-                |       Selenium WebDriver + headless Chrome   (no driver layer needed)
-                |       viewports: desktop 1280x900, phone 390x844, tablet 820x1100
-                |
-                +--> tests/selenium/support/elements.js        (not needed: Playwright's
-                |       click/type/wait helpers that retry      locators already retry)
-                |
-                +--> tests/shared/testServer.js  <-------------+  starts a real copy of the
-                |       own port per file (41xx Selenium, 42xx Playwright)       server, own
-                |       own throwaway SQLite under tests/.tmp/                   throwaway DB
-                |
-                +--> tests/shared/db.js  <----------------------+  direct SQLite seeding/reset
+ npm run test:unit            tests/unit/*.test.js  (Node's built-in test runner)
+ npm run test:playwright      tests/playwright/*.spec.js
+        |
+        +--> tests/shared/testServer.js   starts a real copy of the server, own port, own throwaway DB under tests/.tmp/
+        +--> tests/shared/db.js           direct SQLite seeding/reset
+        +--> tests/fixtures/              upload files
 ```
 
-Run both, one after the other: `npm test`. `npm run test:selenium` / `npm run test:playwright` run just one. See `tests/selenium/README.md` and `tests/playwright/README.md` for the gotchas specific to each tool.
-
-| Property | Detail |
-|---|---|
-| Tooling | `selenium-webdriver` 4.51 with Selenium Manager (downloads the matching chromedriver automatically) and Node's built-in test runner |
-| Coverage | 40 test-plan rows across 9 files; row 37 (real phone scanning the QR) is skipped because it cannot be automated |
-| Last run | 37 passed, 1 skipped, 0 failed, about 23 seconds |
-| Isolation | Every file runs its own server on its own port with its own database; the real `DATABASE/` is never touched |
-| Watching it | `HEADLESS=false node --test tests/selenium/02-passenger-ordering.test.js` |
-| Concurrency | Capped at 3 files at once; running all 9 at once overloaded the dev laptop |
-
-The AI tests start a second server with the AI key blanked, to test the "AI unavailable" state for real instead of faking it in the browser.
+Run both: `npm test`. See `tests/playwright/README.md`. Row 37 (a real phone scanning the QR code) is skipped because it cannot be automated. The AI tests start a second server with the AI key blanked, to test the "AI unavailable" state for real.
 
 ### 8.2 Earlier verification
 
@@ -484,10 +459,10 @@ assets/menu-originals/ full-size source photos (not served)
 DATABASE/              catering.sqlite (git-ignored) and backups/
 docs/                  ARCHITECTURE, PROJECT_SUMMARY, HANDOVER, TEST_PLAN, cover_page.html
 tests/
-  selenium/            Selenium suite (9 files + support/)
-  playwright/          Playwright suite, same 9 sections + support/
-  shared/              testServer.js, db.js — used by both suites
-  fixtures/            sample-dish.png, not-an-image.txt — used by both suites
+  unit/                unit tests
+  playwright/          browser tests + support/
+  shared/              testServer.js, db.js
+  fixtures/            sample-dish.png, not-an-image.txt
 .env.example           every setting, documented
 ```
 

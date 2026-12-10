@@ -152,7 +152,7 @@ A prioritised roadmap and a 20-item technical-debt register are in `HANDOVER.md`
 1. Have catering staff review every allergen tag, and consider blocking unreviewed dishes.
 2. Test on real phones over Wi-Fi.
 3. Set a strong `CREW_PASSKEY`, and put the system on an isolated WPA2/3 network or behind TLS.
-4. Add a CI job that runs `npm run test:selenium` on every push.
+4. Add a CI job that runs `npm test` on every push.
 5. Add a flight entity, order history, and per-user crew accounts.
 6. Build the remaining aircraft.
 
@@ -164,5 +164,5 @@ A prioritised roadmap and a 20-item technical-debt register are in `HANDOVER.md`
 npm install
 copy .env.example .env      # then set CREW_PASSKEY and, optionally, the AI key
 npm start                   # prints the passenger URL
-npm run test:selenium            # needs Google Chrome installed
+npm test                    # needs Google Chrome installed
 ```

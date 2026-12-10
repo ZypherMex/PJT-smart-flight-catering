@@ -1,6 +1,6 @@
-# Test cases 2: Playwright suite
+# Browser tests (Playwright)
 
-The same 40 test cases as `docs/TEST_PLAN.md` and the Selenium suite in `tests/selenium/`, written with [Playwright](https://playwright.dev). One spec file per section, same row numbers. Each file starts its own copy of the server on its own port (42xx) with its own throwaway database, so it never touches the real `DATABASE/` and can run next to the Selenium suite.
+The 40 test cases in `docs/TEST_PLAN.md`, written with [Playwright](https://playwright.dev). One spec file per section, same row numbers. Each file starts its own copy of the server on its own port (42xx) with its own throwaway database, so it never touches the real `DATABASE/`.
 
 ## Run it
 
@@ -36,17 +36,6 @@ Last run: 37 passed, 1 skipped (row 37, a real phone scanning the QR code), 0 fa
 | `09-platform.spec.js` | 39-40 |
 
 `support/` has `testServer.js` (starts and stops the server), `db.js` (direct SQLite helpers), `ports.js` and `helpers.js`. `fixtures/` has the two upload files. `playwright.config.js` sets Chrome, 3 files at a time, and screenshots on failure (saved in `.results/`, git-ignored).
-
-## How it differs from the Selenium suite
-
-| | Selenium (`tests/selenium`) | Playwright (here) |
-|---|---|---|
-| Waiting | Hand-written wait helpers | Automatic; `expect(...)` retries until it passes |
-| Stale elements | Helpers retry | Not an issue (locators re-find the element) |
-| `confirm()` dialogs | `switchTo().alert().accept()` per test | One handler in `newPage()` accepts them |
-| AI row 34 mock | Monkey-patched `window.fetch` | `page.route()` intercepts the network call |
-| Print layout row 38 | Reads the CSS rule | Emulates print media and checks what is hidden |
-| Test runner | Node's `node:test` | `@playwright/test` |
 
 ## Notes for adding tests
 

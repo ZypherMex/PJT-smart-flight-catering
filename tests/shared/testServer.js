@@ -1,7 +1,6 @@
 // Starts a real copy of the server as a child process, on its own port and its
 // own throwaway database, so test files never touch each other or the
-// developer's real DATABASE/catering.sqlite. Shared by both tests/selenium/
-// and tests/playwright/.
+// developer's real DATABASE/catering.sqlite.
 
 const { spawn, exec } = require('child_process');
 const path = require('path');

@@ -1,5 +1,4 @@
-// Shared helpers. Playwright already waits for elements and retries on stale
-// DOM, so most of the Selenium helper layer is not needed here.
+// Shared helpers.
 const VIEWPORTS = {
   desktop: { width: 1280, height: 900 },
   phone: { width: 390, height: 844 },

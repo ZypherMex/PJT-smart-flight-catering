@@ -440,25 +440,13 @@ Environment-specific gotchas learned the hard way:
 
 ## 16. Testing status
 
-**A committed, repeatable test suite now exists**, at `tests/selenium/`. It uses Node's built-in test runner (`node:test`) and **Selenium WebDriver** driving real Chrome (via Selenium Manager — no pinned chromedriver version to go stale). Run it with:
+**A committed, repeatable test suite exists.** Browser tests are in `tests/playwright/` and unit tests in `tests/unit/`. Run them with:
 
 ```
-npm run test:selenium
+npm test
 ```
 
-Each of the 9 files maps to one section of `docs/TEST_PLAN.md`, same row numbers, and each starts its own server on its own port against its own throwaway SQLite file (`tests/selenium/.tmp/`, via the `DATABASE_PATH` env var added to `API/db/connection.js` for this purpose), so a run never touches the real database or collides with another file:
-
-| File | Test Plan rows | What it drives |
-|---|---|---|
-| `01-entry-access.test.js` | 1-5 | Role selector, passkey gate, session persistence |
-| `02-passenger-ordering.test.js` | 6-15 | Seat entry, menu, conditions cap, place/edit/reload, two-device ownership, live availability |
-| `03-health-safety.test.js` | 16-17 | Server-side rejection of a bypassed conflicting order; no-conditions path |
-| `04-crew-dashboard.test.js` | 18-24 | Live order arrival, search/filters, status advance, release seat, crew seat map |
-| `05-admin.test.js` | 25-29 | Meal + photo CRUD, upload validation, stock/availability, delete-blocked-by-order, custom conditions/tags |
-| `06-reports-export.test.js` | 30-33 | Report KPIs, class filter, real Excel/PDF downloads |
-| `07-ai-suggestions.test.js` | 34-35 | AI suggestion UI with the network call mocked (deterministic; the real gateway call is a separate, manual check) |
-| `08-qr-network.test.js` | 36-38 | QR code and the address it encodes, print layout (row 37, scanning with a real phone, is marked `skip` — not automatable) |
-| `09-platform.test.js` | 39-40 | Dark mode persistence, narrow-viewport layout |
+Each browser test file starts its own server on its own port against its own throwaway SQLite file (`tests/.tmp/`, via the `DATABASE_PATH` env var), so a run never touches the real database. See `tests/playwright/README.md`.
 
 Before this suite existed, all verification was done with throwaway scripts (Playwright, `socket.io-client`, direct `fetch`) run once and deleted — their results are kept here for the historical record:
 
@@ -475,11 +463,9 @@ Before this suite existed, all verification was done with throwaway scripts (Pla
 
 What these covered: auth on every protected route, validation (400/403/404/409/422/429), health blocking, stock races, ownership tokens, realtime delivery and privacy, migrations idempotent on restart, exports contents, QR decoding, contrast, responsive layouts at 340-1920 px, load.
 
-**Debugging notes worth keeping**, found building the Selenium suite: (1) a native `window.confirm()` blocks all further WebDriver commands until `driver.switchTo().alert().accept()` is called; (2) `localStorage.clear()` called right after `driver.get()` on a page that auto-restores state from storage (the order page) can lose the race — the page's own restore logic runs first and can write the value straight back, so clear it on a *different* page first, then navigate; (3) reading a found element's text a moment after finding it can throw `StaleElementReferenceError` if the app re-rendered in between — on a live-updating page this is a missed poll, not a failure, so the shared `waitText`/`waitCount` helpers in `tests/selenium/support/elements.js` retry on it instead of failing.
-
 **Still a gap:** no load/performance test is part of this committed suite — the 300-passenger run above was a one-off script. Worth adding under a `tests/load/` directory if load testing needs to be repeatable rather than re-written each time.
 
-Known gaps: never tested on real phones over real Wi-Fi; no screen-reader testing; no Safari/iOS testing (Chromium only, matching this Selenium suite's browser choice); no long soak test; no CI pipeline runs it yet (see the roadmap, §19).
+Known gaps: never tested on real phones over real Wi-Fi; no screen-reader testing; no Safari/iOS testing (the tests run in Chromium only); no long soak test; no CI pipeline runs it yet (see the roadmap, §19).
 
 ---
 

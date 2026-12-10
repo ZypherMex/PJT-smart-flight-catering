@@ -1,5 +1,4 @@
-// One fixed port per spec file. 42xx so this suite never collides with the
-// Selenium suite (41xx) if both are run at the same time.
+// One fixed port per spec file, so files can run side by side.
 module.exports = {
   entryAccess: 4201,
   passengerOrdering: 4202,
