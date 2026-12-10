@@ -11,8 +11,10 @@ function getPasskey() {
 }
 
 function passkeyMatches(candidate) {
+  // Anything but text is wrong: converting an object to text can throw.
+  if (typeof candidate !== 'string') return false;
   const expected = Buffer.from(getPasskey());
-  const given = Buffer.from(String(candidate || ''));
+  const given = Buffer.from(candidate);
   return given.length === expected.length && crypto.timingSafeEqual(given, expected);
 }
 

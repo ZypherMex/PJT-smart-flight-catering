@@ -1,0 +1,62 @@
+[
+  {
+    "classType": "First",
+    "haulLength": "shortHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "First",
+    "haulLength": "mediumHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "First",
+    "haulLength": "longHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "Business",
+    "haulLength": "shortHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "Business",
+    "haulLength": "mediumHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "Business",
+    "haulLength": "longHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "Economy",
+    "haulLength": "shortHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "Economy",
+    "haulLength": "mediumHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "Economy",
+    "haulLength": "longHaul",
+    "expectedStatus": 200
+  },
+  {
+    "classType": "Platinum",
+    "haulLength": "shortHaul",
+    "expectedStatus": 400
+  },
+  {
+    "classType": "Economy",
+    "haulLength": "ultraHaul",
+    "expectedStatus": 400
+  },
+  {
+    "classType": "economy",
+    "haulLength": "shortHaul",
+    "expectedStatus": 400
+  }
+]

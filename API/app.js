@@ -15,6 +15,7 @@ const qrRoutes = require('./routes/qrRoutes');
 const featureRoutes = require('./routes/featureRoutes');
 const flightSettingsRoutes = require('./routes/flightSettingsRoutes');
 const errorHandler = require('./middleware/errorHandler');
+const HttpError = require('./utils/HttpError');
 
 const app = express();
 
@@ -40,6 +41,9 @@ app.use('/api', preferenceRoutes);
 app.use('/api', aircraftRoutes);
 app.use('/api', menuRoutes);
 app.use('/api', recommendationRoutes);
+
+// Unknown API addresses get a JSON error like every other API failure, not Express's HTML page.
+app.use('/api', (req, res, next) => next(new HttpError(404, 'Unknown API address')));
 
 app.use(errorHandler);
 

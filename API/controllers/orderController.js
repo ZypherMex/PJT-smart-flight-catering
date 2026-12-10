@@ -22,8 +22,10 @@ function parseOrderId(raw) {
   return Number(raw);
 }
 
-function parseConditionIds(raw) {
-  const ids = String(raw || '').split(',').map((id) => id.trim()).filter(Boolean);
+function parseConditionIds(raw = '') {
+  // The query string can arrive as a list or object (?conditions[a]=1).
+  if (typeof raw !== 'string') throw new HttpError(400, '"conditions" must be a comma-separated list of condition ids');
+  const ids = raw.split(',').map((id) => id.trim()).filter(Boolean);
   const active = new Set(listConditions().map((condition) => condition.id));
   const unknown = ids.find((id) => !active.has(id));
   if (unknown) throw new HttpError(400, `Unknown health condition: ${unknown}`);
