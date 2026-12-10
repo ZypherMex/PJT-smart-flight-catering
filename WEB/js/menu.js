@@ -36,15 +36,15 @@ function renderDishCard(item) {
 
 const COURSE_LABELS = {
   main: 'Main course',
-  appetiser: 'Appetisers',
-  side: 'Sides',
+  appetiser: 'Appetisers & Sides',
   bread: 'Bread',
-  dessert: 'Desserts',
+  dessert: 'Desserts & Chocolates',
   cheese: 'Cheese',
-  chocolate: 'Chocolates',
   snack: 'Snacks',
   drink: 'Drinks',
 };
+// Courses shown under another course's heading.
+const SHOWN_WITH = { side: 'appetiser', chocolate: 'dessert' };
 
 function renderRow(items) {
   return `<div class="dish-row-wrap">
@@ -59,7 +59,7 @@ function renderRow(items) {
 function renderSection(section) {
   const groups = new Map();
   for (const item of section.items) {
-    const course = item.course || 'main';
+    const course = SHOWN_WITH[item.course] || item.course || 'main';
     if (!groups.has(course)) groups.set(course, []);
     groups.get(course).push(item);
   }

@@ -5,7 +5,7 @@ import { getGridConfig, getAllSeats } from './api.js';
 import { renderSeatMap, renderVerticalSeatMap } from './seatGrid.js';
 
 const CATEGORY_LABELS = {
-  snack: 'Snack',
+  snack: 'Appetisers & Snacks',
   breakfast: 'Breakfast',
   lunch: 'Lunch',
   dinner: 'Dinner',
@@ -86,16 +86,17 @@ const isSelected = (item) => state.selections[item.category].includes(item.id);
 
 const COURSE_LABELS = {
   main: 'Main course',
-  appetiser: 'Appetisers',
-  side: 'Sides',
+  appetiser: 'Appetisers & Sides',
   bread: 'Bread',
-  dessert: 'Desserts',
+  dessert: 'Desserts & Chocolates',
   cheese: 'Cheese',
-  chocolate: 'Chocolates',
   snack: 'Snacks',
   drink: 'Drinks',
 };
 const COURSE_ORDER = Object.keys(COURSE_LABELS);
+// Courses shown under another course's heading. Ordering limits still use the real course.
+const SHOWN_WITH = { side: 'appetiser', chocolate: 'dessert' };
+const headingOf = (item) => SHOWN_WITH[item.course] || item.course || 'main';
 const SWEETS = ['dessert', 'cheese', 'chocolate'];
 
 function selectedItems() {
@@ -387,6 +388,8 @@ async function onAiClick() {
 function showDishInMenu(itemId) {
   const card = document.querySelector(`#menuCategories [data-item-id="${itemId}"]`);
   if (!card) return;
+  const { categorySection: category } = card.closest('[data-category-section]').dataset;
+  if (TAB_MEALS.includes(category)) showMealTab(category);
   card.scrollIntoView({ behavior: 'smooth', block: 'center' });
   card.classList.add('is-flash');
   setTimeout(() => card.classList.remove('is-flash'), 2200);
@@ -453,17 +456,17 @@ function mealCard(item) {
 
 // A category's dishes in menu order: main courses first, then appetisers, sides and so on.
 function courseGroups(items) {
-  const courses = [...new Set(items.map((item) => item.course || 'main'))].sort(
+  const courses = [...new Set(items.map(headingOf))].sort(
     (a, b) => COURSE_ORDER.indexOf(a) - COURSE_ORDER.indexOf(b)
   );
   const available = items.filter((item) => !item.premiumOnly);
   const premium = items.filter((item) => item.premiumOnly);
   const block = (list) =>
     courses
-      .filter((course) => list.some((item) => (item.course || 'main') === course))
+      .filter((course) => list.some((item) => headingOf(item) === course))
       .map(
         (course) => `<h4 class="op-course">${COURSE_LABELS[course] || course}</h4>
-        <div class="op-meal-grid">${list.filter((item) => (item.course || 'main') === course).map(mealCard).join('')}</div>`
+        <div class="op-meal-grid">${list.filter((item) => headingOf(item) === course).map(mealCard).join('')}</div>`
       )
       .join('');
   return (
@@ -500,20 +503,42 @@ function renderTray() {
     ${chosen}`;
 }
 
+// Breakfast, lunch and dinner sit behind tabs; which tabs exist is the admin's flight setting.
+const TAB_MEALS = ['breakfast', 'lunch', 'dinner'];
+
+function categorySection(group, hidden = false) {
+  return `<section class="op-category" data-category-section="${group.category}"${hidden ? ' hidden' : ''}>
+    <h3>${CATEGORY_LABELS[group.category]} <span class="op-optional">(add as many as your cabin allows, optional)</span></h3>
+    ${group.items.length ? courseGroups(group.items) : '<p class="op-empty">Not offered on this flight or in your cabin.</p>'}
+  </section>`;
+}
+
+function showMealTab(category) {
+  state.mealTab = category;
+  document.querySelectorAll('#menuCategories [data-meal-tab]').forEach((tab) => {
+    const active = tab.dataset.mealTab === category;
+    tab.setAttribute('aria-selected', String(active));
+    document.querySelector(`#menuCategories [data-category-section="${tab.dataset.mealTab}"]`).hidden = !active;
+  });
+}
+
 function renderMenu() {
   if (!state.menu) return;
-  $('menuCategories').innerHTML = state.menu.categories
-    .map(
-      (group) => `<section class="op-category" data-category-section="${group.category}">
-        <h3>${CATEGORY_LABELS[group.category]} <span class="op-optional">(add as many as your cabin allows, optional)</span></h3>
-        ${
-          group.items.length
-            ? courseGroups(group.items)
-            : '<p class="op-empty">Not offered on this flight or in your cabin.</p>'
-        }
-      </section>`
-    )
-    .join('');
+  const meals = state.menu.categories.filter((group) => TAB_MEALS.includes(group.category));
+  const others = state.menu.categories.filter((group) => !TAB_MEALS.includes(group.category));
+  if (!meals.some((group) => group.category === state.mealTab)) state.mealTab = (meals.find((group) => group.items.length) || meals[0] || {}).category;
+  const tabs = meals.length
+    ? `<div class="op-meal-tabs" role="tablist">${meals
+        .map(
+          ({ category }) =>
+            `<button type="button" role="tab" class="op-meal-tab" data-meal-tab="${category}" aria-selected="${category === state.mealTab}">${CATEGORY_LABELS[category]}</button>`
+        )
+        .join('')}</div>`
+    : '';
+  $('menuCategories').innerHTML =
+    tabs +
+    meals.map((group) => categorySection(group, group.category !== state.mealTab)).join('') +
+    others.map((group) => categorySection(group)).join('');
   applyLockState();
   renderTray();
 }
@@ -1020,6 +1045,10 @@ function bindEvents() {
   $('conditionChips').addEventListener('click', onConditionClick);
   $('healthOverride').addEventListener('change', onHealthOverrideChange);
   $('menuCategories').addEventListener('click', onMealClick);
+  $('menuCategories').addEventListener('click', (event) => {
+    const tab = event.target.closest('[data-meal-tab]');
+    if (tab) showMealTab(tab.dataset.mealTab);
+  });
   $('orderTray').addEventListener('click', (event) => {
     const button = event.target.closest('[data-remove-id]');
     const item = button && findMenuItem(Number(button.getAttribute('data-remove-id')));

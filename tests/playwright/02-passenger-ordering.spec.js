@@ -45,13 +45,13 @@ test('row 7: a valid seat shows its cabin class, which is locked not chosen', as
 });
 
 test('row 8: the admin choosing which meals are served changes what is offered', async () => {
-  await expect(page.locator('[data-category-section="lunch"]')).toBeVisible();
+  await expect(page.locator('[data-meal-tab="lunch"]')).toBeVisible();
   // The real endpoint, so the real menu:changed broadcast reaches this open page.
   await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { mealServices: ['breakfast'] });
   await expect(page.locator('[data-category-section="lunch"]')).toHaveCount(0);
   await expect(page.locator('[data-category-section="snack"]')).toBeVisible(); // snacks are always offered
   await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { mealServices: ['breakfast', 'lunch', 'dinner'] }); // restore
-  await expect(page.locator('[data-category-section="lunch"]')).toBeVisible();
+  await expect(page.locator('[data-meal-tab="lunch"]')).toBeVisible();
 });
 
 test('row 9: declaring egg allergy greys out an egg dish with its reason', async () => {
@@ -107,6 +107,7 @@ test('row 15: a dish marked unavailable updates the open order page live', async
   const dish = db.menuItem(server.dbPath, 'Caviar', 'First', 'longHaul');
   // The real admin endpoint, so the server's menu:changed broadcast fires.
   await adminRequest(page, server.baseUrl, 'PUT', `/api/admin/meals/${dish.id}`, { isAvailable: false });
+  await page.click('[data-meal-tab="dinner"]'); // Caviar is on the dinner tab
   await expect(page.locator('.op-meal.is-blocked', { hasText: 'Caviar' })).toBeVisible();
   await adminRequest(page, server.baseUrl, 'PUT', `/api/admin/meals/${dish.id}`, { isAvailable: true }); // restore
   await adminRequest(page, server.baseUrl, 'PUT', '/api/flight-settings', { haulLength: 'shortHaul' }); // restore
